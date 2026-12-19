@@ -11,7 +11,7 @@ from services.lifecycle import apply_lazy_checks
 from services.matching import match_donation, refresh_donation_aggregates, release_allocation
 from services.safety import is_past_deadline
 from services.serialize import allocation_view, donation_view
-from services.volunteers import assign_volunteer, release_volunteer
+from services.volunteers import assign_volunteer
 from store import get_store
 from timeutil import isoformat, utcnow
 
@@ -223,7 +223,7 @@ def deliver_allocation(user: dict[str, Any], allocation_id: str, body: dict[str,
     allocation["deliveredAt"] = isoformat(now)
     allocation["version"] = int(allocation.get("version") or 1) + 1
     get_store().put_allocation(allocation)
-    release_volunteer(allocation)
+    release_allocation(allocation, restore_tried=False, delivered_plates=delivered_plates)
     refresh_donation_aggregates(donation["donationId"])
     latest = get_store().get_donation(donation["donationId"]) or donation
     append_agent_event(

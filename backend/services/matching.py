@@ -61,13 +61,15 @@ def refresh_donation_aggregates(donation_id: str) -> dict[str, Any] | None:
     return donation
 
 
-def release_allocation(allocation: dict[str, Any], restore_tried: bool) -> None:
+def release_allocation(allocation: dict[str, Any], restore_tried: bool, delivered_plates: int = 0) -> None:
+    """Free the NGO and volunteer reservations. Delivered plates also reduce the NGO's demand."""
     store = get_store()
     ngo = store.get_ngo(allocation["ngoId"])
     if ngo is None:
         return
     reserved = int(ngo.get("reservedPlates") or 0) - int(allocation["allocatedPlates"])
     ngo["reservedPlates"] = max(0, reserved)
+    ngo["demandPlates"] = max(0, int(ngo.get("demandPlates") or 0) - delivered_plates)
     ngo["version"] = int(ngo.get("version") or 1) + 1
     store.put_ngo(ngo)
     release_volunteer(allocation)

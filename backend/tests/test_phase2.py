@@ -80,6 +80,8 @@ class Phase2Tests(unittest.TestCase):
             "X-FeastForward-User-Id": ngo_persona["userId"],
             "X-FeastForward-Ngo-Id": allocation["ngoId"],
         }
+        _, ngo_before = call("GET", f"/ngos/{allocation['ngoId']}", ngo_headers)
+        self.assertEqual(ngo_before["reservedPlates"], allocation["allocatedPlates"])
         status, accepted = call("POST", f"/allocations/{allocation['allocationId']}/accept", ngo_headers, {})
         self.assertEqual(status, 200)
         self.assertEqual(accepted["status"], "accepted")
@@ -111,11 +113,18 @@ class Phase2Tests(unittest.TestCase):
             "POST",
             f"/allocations/{allocation['allocationId']}/deliver",
             ngo_headers,
-            {"deliveredPlates": allocation["allocatedPlates"], "peopleFed": allocation["allocatedPlates"] - 1},
+            {"deliveredPlates": allocation["allocatedPlates"] - 2, "peopleFed": allocation["allocatedPlates"] - 3},
         )
         self.assertEqual(status, 200)
         self.assertEqual(delivered["status"], "delivered")
-        self.assertGreaterEqual(delivered["donationDeliveredPlates"], allocation["allocatedPlates"])
+        self.assertEqual(delivered["donationDeliveredPlates"], allocation["allocatedPlates"] - 2)
+
+        # The whole reservation is freed, but demand drops only by what arrived.
+        _, ngo_after = call("GET", f"/ngos/{allocation['ngoId']}", ngo_headers)
+        self.assertEqual(ngo_after["reservedPlates"], 0)
+        self.assertEqual(ngo_after["demandPlates"], ngo_before["demandPlates"] - (allocation["allocatedPlates"] - 2))
+        _, profile = call("GET", "/volunteers/me", volunteer_headers)
+        self.assertEqual(profile["reservedPlates"], 0)
 
         status, notes = call("GET", "/notifications", volunteer_headers)
         self.assertEqual(status, 200)
