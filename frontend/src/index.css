@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-cream: #fff8ec;
+  --color-card: #fffdf8;
+  --color-line: #f0dcc0;
+  --color-ink: #3a1a14;
+  --color-muted: #6b4a3f;
+  --color-maroon: #7a1f2b;
+  --color-maroon-dark: #5e1520;
+  --color-marigold: #f7a823;
+  --color-marigold-soft: #ffe7b8;
+  --color-leaf: #2c6136;
+  --color-leaf-soft: #dff0dc;
+  --color-rose-soft: #fbdfdc;
+}
+
+@layer base {
+  body {
+    @apply min-h-dvh bg-cream text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-marigold;
+  }
+}
+
+/* Marigold garland along the bottom of the header. */
+@utility garland {
+  height: 10px;
+  background: radial-gradient(circle at 10px 0, var(--color-marigold) 9px, transparent 9.5px) repeat-x;
+  background-size: 20px 10px;
+}

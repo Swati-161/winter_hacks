@@ -1,12 +1,34 @@
-# Frontend
+# FeastForward frontend
 
-This folder is for the React + Vite + Tailwind client. Scaffold the real app here; do not leave it as a stub.
+React, Vite, TypeScript and Tailwind. HTTP shapes follow [`docs/API_CONTRACTS.md`](../docs/API_CONTRACTS.md).
 
-Build against `/Users/swatinim/feastforward-handoff/API_CONTRACTS.md`.
-
-Until the live URL is posted in `/Users/swatinim/feastforward-handoff/PROGRESS.md`, mock the JSON examples in that contract. After the local API is running:
+## Run
 
 ```bash
-VITE_API_BASE_URL=http://127.0.0.1:3000
-VITE_DEMO_MODE=true
+npm install
+npm run dev        # http://localhost:5173
 ```
+
+It calls the local API at `http://127.0.0.1:3000` by default (start it as described in the root README).
+Open it as `localhost:5173`: the API's CORS list does not allow other ports.
+
+To run without an API:
+
+```bash
+VITE_USE_MOCKS=true npm run dev
+```
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | `http://127.0.0.1:3000` | API to call |
+| `VITE_USE_MOCKS` | `false` | `true` uses the contract fixtures |
+
+Copy `.env.example` to `.env.local` to keep your settings. Other commands: `npm run build`, `npm run lint`, `npm run preview`.
+
+## How it fits together
+
+- `src/api/`: the typed client. Import everything from `src/api`; only `client.ts` calls `fetch`. It adds the demo persona headers and throws `ApiRequestError` (show `message`, branch on `code`).
+- `src/api/mocks/`: read-only contract fixtures, plus creating a donation (`matching` on the first detail read, then `matched`). Accept, reject, pickup, deliver and PATCH are not mocked.
+- `src/app/`: loads `/config` and `/demo/personas` at startup. `useApp()` gives you `config`, `persona`, `personas` and `setPersona`. The chosen persona's user id is saved in localStorage as `ff.demoPersona`.
+- `src/components/ApiView.tsx`: loading, error and "not available yet" (404) states around a request. The volunteer endpoints return 404 on a backend without Phase 2.
+- `src/pages/`: `/donor`, `/ngo`, `/volunteer`, `/impact`. These are read-only lists for now.

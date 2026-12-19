@@ -1,0 +1,38 @@
+import { useNavigate } from 'react-router-dom'
+import type { Role } from '../api'
+import { useApp } from '../app/AppContext'
+import { homeByRole, roleLabels } from '../app/roles'
+
+const roles: Role[] = ['donor', 'ngo', 'volunteer', 'admin']
+
+export function PersonaSwitcher() {
+  const { personas, persona, setPersona } = useApp()
+  const navigate = useNavigate()
+
+  return (
+    <select
+      aria-label="Demo persona"
+      value={persona.userId}
+      onChange={(event) => {
+        const next = personas.find((item) => item.userId === event.target.value)
+        if (!next) return
+        setPersona(next)
+        void navigate(homeByRole[next.role])
+      }}
+      className="min-h-11 w-full min-w-0 max-w-60 cursor-pointer truncate rounded-xl border border-marigold bg-cream px-3 text-base font-medium text-ink"
+    >
+      {roles.map((role) => {
+        const options = personas.filter((item) => item.role === role)
+        return options.length === 0 ? null : (
+          <optgroup key={role} label={roleLabels[role]}>
+            {options.map((item) => (
+              <option key={item.userId} value={item.userId}>
+                {item.displayName}
+              </option>
+            ))}
+          </optgroup>
+        )
+      })}
+    </select>
+  )
+}
