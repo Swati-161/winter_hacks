@@ -35,7 +35,7 @@ interface PageQuery {
 }
 
 const id = encodeURIComponent
-const newKey = () => crypto.randomUUID()
+const newKey = (): string => crypto.randomUUID()
 
 // Public
 export const getHealth = () => request<Health>({ method: 'GET', path: '/health' })

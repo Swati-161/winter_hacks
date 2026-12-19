@@ -3,32 +3,63 @@ import { ApiRequestError } from '../api'
 
 export type ApiState<T> =
   | { status: 'loading' }
-  | { status: 'success'; data: T }
-  /** 404: the endpoint isn't on this backend yet. */
+  /** `refreshError` is set when the last poll failed; `data` is then the previous response. */
+  | { status: 'success'; data: T; refreshError: string | null }
+  /** 404: the record or the endpoint doesn't exist on this backend. */
   | { status: 'unavailable' }
   | { status: 'error'; message: string }
 
-/** Loads once on mount. Pass a stable `load` function (module-level or from useCallback). */
-export function useApi<T>(load: () => Promise<T>): { state: ApiState<T>; retry: () => void } {
+/**
+ * Loads on mount and, with `pollSeconds`, keeps refreshing while the tab is visible.
+ * Pass a stable `load` function (module-level or from useCallback).
+ */
+export function useApi<T>(load: () => Promise<T>, pollSeconds?: number): { state: ApiState<T>; retry: () => void } {
   const [state, setState] = useState<ApiState<T>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let current = true
-    load().then(
-      (data) => {
-        if (current) setState({ status: 'success', data })
-      },
-      (error: unknown) => {
+    let inFlight = false
+    let missing = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const run = async () => {
+      if (inFlight || missing) return
+      inFlight = true
+      clearTimeout(timer)
+      try {
+        const data = await load()
         if (!current) return
-        if (error instanceof ApiRequestError && error.status === 404) setState({ status: 'unavailable' })
-        else setState({ status: 'error', message: error instanceof Error ? error.message : 'Something went wrong.' })
-      },
-    )
+        setState({ status: 'success', data, refreshError: null })
+      } catch (error) {
+        if (!current) return
+        if (error instanceof ApiRequestError && error.status === 404) {
+          missing = true
+          setState({ status: 'unavailable' })
+        } else {
+          const message = errorMessage(error)
+          setState((previous) =>
+            previous.status === 'success' ? { ...previous, refreshError: message } : { status: 'error', message },
+          )
+        }
+      }
+      inFlight = false
+      if (pollSeconds && !document.hidden) timer = setTimeout(run, pollSeconds * 1000)
+    }
+
+    const onVisibilityChange = () => {
+      if (document.hidden) clearTimeout(timer)
+      else void run()
+    }
+
+    void run()
+    if (pollSeconds) document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       current = false
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [load, attempt])
+  }, [load, pollSeconds, attempt])
 
   const retry = useCallback(() => {
     setState({ status: 'loading' })
@@ -37,3 +68,5 @@ export function useApi<T>(load: () => Promise<T>): { state: ApiState<T>; retry: 
 
   return { state, retry }
 }
+
+export const errorMessage = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.')

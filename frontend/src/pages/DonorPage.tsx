@@ -1,31 +1,56 @@
+import { Link } from 'react-router-dom'
 import { listDonations } from '../api'
+import { useApp } from '../app/AppContext'
 import { ApiView } from '../components/ApiView'
+import { Countdown } from '../components/Countdown'
 import { Deadline } from '../components/Deadline'
 import { CardList, Page } from '../components/Page'
 import { StatusBadge } from '../components/StatusBadge'
+import { buttonClass } from '../components/ui/buttonClass'
+import { isClosed } from '../lib/donationStatus'
 
-const load = () => listDonations()
+/** The most the API returns in one page. */
+const LIMIT = 50
+const load = () => listDonations({ limit: LIMIT })
 
 export function DonorPage() {
+  const { config } = useApp()
   return (
     <Page title="My donations" intro="Surplus food you have offered, and where it is going.">
-      <ApiView load={load}>
-        {({ items }) => (
-          <CardList items={items} itemKey={(item) => item.donationId} empty="You have no donations yet.">
-            {(item) => (
-              <>
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="font-semibold">{item.donorName}</h2>
-                  <StatusBadge status={item.status} />
+      <Link to="/donor/new" className={buttonClass('primary', 'mb-4 w-full sm:w-auto')}>
+        Donate surplus food
+      </Link>
+      <ApiView load={load} pollSeconds={config.pollSeconds}>
+        {({ items, nextCursor }) => (
+          <>
+            <CardList items={items} itemKey={(item) => item.donationId} empty="You have no donations yet.">
+              {(item) => (
+                <div className="grid gap-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="font-semibold">
+                      <Link
+                        to={`/donor/donations/${encodeURIComponent(item.donationId)}`}
+                        className="inline-flex min-h-11 items-center underline"
+                      >
+                        {item.donorName}
+                      </Link>
+                    </h2>
+                    <StatusBadge status={item.status} />
+                  </div>
+                  <p>
+                    {item.plates} plates: {item.foodItems.map((food) => food.name).join(', ')}
+                  </p>
+                  <p className="text-sm text-muted">{item.addressText}</p>
+                  {item.safeUntil && !isClosed(item.status) ? (
+                    <Countdown safeUntil={item.safeUntil} serverTime={item.serverTime} />
+                  ) : (
+                    <Deadline at={item.safeUntil} />
+                  )}
                 </div>
-                <p className="mt-1">
-                  {item.plates} plates: {item.foodItems.map((food) => food.name).join(', ')}
-                </p>
-                <p className="text-sm text-muted">{item.addressText}</p>
-                <Deadline at={item.safeUntil} />
-              </>
-            )}
-          </CardList>
+              )}
+            </CardList>
+            {nextCursor && <p className="mt-3 text-sm text-muted">Showing your latest {LIMIT} donations.</p>}
+          </>
         )}
       </ApiView>
     </Page>

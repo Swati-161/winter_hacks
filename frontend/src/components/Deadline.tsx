@@ -4,7 +4,7 @@ import { formatDateTime } from '../lib/format'
 export function Deadline({ at }: { at: string | null }) {
   return (
     <p className="text-sm text-muted">
-      Redistribution deadline: {at ? <time dateTime={at}>{formatDateTime(at)}</time> : 'not set'}
+      Operational deadline: {at ? <time dateTime={at}>{formatDateTime(at)}</time> : 'not set'}
     </p>
   )
 }

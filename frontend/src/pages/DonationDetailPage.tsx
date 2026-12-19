@@ -1,0 +1,149 @@
+import { useCallback } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { getDonation, type AllocationSummary, type Donation } from '../api'
+import { useApp } from '../app/AppContext'
+import { ApiView } from '../components/ApiView'
+import { Countdown } from '../components/Countdown'
+import { Deadline } from '../components/Deadline'
+import { CardList } from '../components/Page'
+import { StatusBadge } from '../components/StatusBadge'
+import { StatusStepper } from '../components/StatusStepper'
+import { Badge } from '../components/ui/badge'
+import { Card } from '../components/ui/card'
+import { isClosed, statusMessage } from '../lib/donationStatus'
+import { formatDateTime, humanize } from '../lib/format'
+
+function AllocationCard({ allocation, donation }: { allocation: AllocationSummary; donation: Donation }) {
+  const rejection =
+    allocation.status === 'rejected' ? donation.rejections.find((item) => item.ngoId === allocation.ngoId) : undefined
+  return (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="font-semibold">{allocation.ngoName}</h3>
+        <StatusBadge status={allocation.status} />
+      </div>
+      <p className="mt-1">
+        <strong>{allocation.allocatedPlates}</strong> plates
+      </p>
+      {allocation.routeEtaMinutes !== null && (
+        <p className="text-sm text-muted">About {allocation.routeEtaMinutes} min travel</p>
+      )}
+      {allocation.status === 'matched' && allocation.responseDeadline && (
+        <p className="text-sm text-muted">Reply due by {formatDateTime(allocation.responseDeadline)}</p>
+      )}
+      {allocation.volunteerId && <p className="text-sm text-muted">Volunteer assigned</p>}
+      {rejection && <p className="text-sm text-muted">Reason: {rejection.reason}</p>}
+    </>
+  )
+}
+
+function Detail({ donation, reviewReasons }: { donation: Donation; reviewReasons: string[] }) {
+  const log = donation.agentLog ?? []
+  const ngoName = (ngoId: string | null) => donation.allocations.find((item) => item.ngoId === ngoId)?.ngoName
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-2xl font-bold text-maroon md:text-3xl">{donation.donorName}</h1>
+        <StatusBadge status={donation.status} />
+      </div>
+
+      <Card className="grid gap-4">
+        <StatusStepper donation={donation} />
+        <p aria-live="polite">{statusMessage(donation)}</p>
+        {donation.status === 'needs_review' && reviewReasons.length > 0 && (
+          <ul className="list-disc pl-5 text-sm">
+            {reviewReasons.map((reason) => (
+              <li key={reason}>{humanize(reason)}</li>
+            ))}
+          </ul>
+        )}
+        {donation.safeUntil && !isClosed(donation.status) ? (
+          <Countdown safeUntil={donation.safeUntil} serverTime={donation.serverTime} />
+        ) : (
+          <Deadline at={donation.safeUntil} />
+        )}
+      </Card>
+
+      <Card>
+        <h2 className="font-bold text-maroon">{donation.plates} plates</h2>
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {donation.foodItems.map((item, index) => (
+            <li key={index}>
+              <Badge tone={item.isVeg ? 'leaf' : 'rose'}>
+                {item.name} ({item.isVeg ? 'veg' : 'non-veg'})
+              </Badge>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-sm text-muted">
+          {humanize(donation.category)}
+          {donation.storageCondition && `, ${humanize(donation.storageCondition).toLowerCase()}`}. Pickup:{' '}
+          {donation.addressText}
+        </p>
+      </Card>
+
+      <section>
+        <h2 className="mb-3 text-lg font-bold text-maroon">NGOs</h2>
+        {donation.matchReason && (
+          <p className="mb-3">
+            <strong>Why this match:</strong> {donation.matchReason}
+          </p>
+        )}
+        <CardList
+          items={donation.allocations}
+          itemKey={(item) => item.allocationId}
+          empty="No plates have been offered to an NGO yet."
+        >
+          {(item) => <AllocationCard allocation={item} donation={donation} />}
+        </CardList>
+      </section>
+
+      {log.length > 0 && (
+        <Card>
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-maroon">
+              Agent log ({log.length})
+            </summary>
+            <ol className="mt-2 grid gap-3">
+              {log.map((entry, index) => (
+                <li key={index} className="border-l-4 border-marigold pl-3">
+                  <p className="font-medium">
+                    {humanize(entry.action)}
+                    {ngoName(entry.ngoId) && `: ${ngoName(entry.ngoId)}`}
+                  </p>
+                  <p>{entry.reason}</p>
+                  <p className="text-sm text-muted">{formatDateTime(entry.at)}</p>
+                </li>
+              ))}
+            </ol>
+          </details>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+export function DonationDetailPage() {
+  const { config } = useApp()
+  const { donationId = '' } = useParams()
+  // The reasons come only in the create response, so the form passes them along.
+  const reviewReasons = (useLocation().state as { reviewReasons?: string[] } | null)?.reviewReasons ?? []
+  const load = useCallback(() => getDonation(donationId), [donationId])
+
+  return (
+    <>
+      <Link to="/donor" className="mb-2 inline-flex min-h-11 items-center font-semibold text-maroon underline">
+        Back to my donations
+      </Link>
+      <ApiView
+        key={donationId}
+        load={load}
+        pollSeconds={config.pollSeconds}
+        notFound={<Card>This donation doesn't exist, or it belongs to another donor.</Card>}
+      >
+        {(donation) => <Detail donation={donation} reviewReasons={reviewReasons} />}
+      </ApiView>
+    </>
+  )
+}

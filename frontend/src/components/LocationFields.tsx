@@ -1,0 +1,90 @@
+import { useState } from 'react'
+import { useApp } from '../app/AppContext'
+import { seedPin, type DonationFormValues } from '../lib/donationForm'
+import { Button } from './ui/button'
+import { Field, Input } from './ui/field'
+
+type Location = Pick<DonationFormValues, 'addressText' | 'lat' | 'lng'>
+
+export function LocationFields({ value, onChange }: { value: Location; onChange: (change: Partial<Location>) => void }) {
+  const { config } = useApp()
+  const [locating, setLocating] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const locate = () => {
+    if (!('geolocation' in navigator)) {
+      setError("This browser can't share your location. Enter the coordinates instead.")
+      return
+    }
+    setLocating(true)
+    setError(null)
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating(false)
+        onChange({ lat: coords.latitude.toFixed(5), lng: coords.longitude.toFixed(5) })
+      },
+      (problem) => {
+        setLocating(false)
+        setError(
+          problem.code === problem.PERMISSION_DENIED
+            ? 'Location access is blocked. Allow it in the browser, or enter the coordinates.'
+            : "Couldn't get your location. Try again, or enter the coordinates.",
+        )
+      },
+      { enableHighAccuracy: true, timeout: 10_000 },
+    )
+  }
+
+  return (
+    <div className="grid gap-3">
+      <Field label="Pickup address">
+        <Input
+          required
+          autoComplete="street-address"
+          value={value.addressText}
+          onChange={(event) => onChange({ addressText: event.target.value })}
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Latitude">
+          <Input
+            type="number"
+            required
+            step="any"
+            min={-90}
+            max={90}
+            value={value.lat}
+            onChange={(event) => onChange({ lat: event.target.value })}
+          />
+        </Field>
+        <Field label="Longitude">
+          <Input
+            type="number"
+            required
+            step="any"
+            min={-180}
+            max={180}
+            value={value.lng}
+            onChange={(event) => onChange({ lng: event.target.value })}
+          />
+        </Field>
+      </div>
+      <p className="text-sm text-muted">
+        NGOs are matched by these coordinates, not the address text. They start at the centre of {config.seedCity.name}.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={locating} onClick={locate}>
+          {locating ? 'Finding you…' : 'Use my location'}
+        </Button>
+        <Button variant="outline" onClick={() => onChange(seedPin(config))}>
+          Use {config.seedCity.name} centre
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-maroon">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
