@@ -15,9 +15,9 @@ export function ApiView<T>({
   pollSeconds?: number
   /** Shown on 404 instead of the "not available yet" card. */
   notFound?: ReactNode
-  children: (data: T) => ReactNode
+  children: (data: T, refresh: () => void) => ReactNode
 }) {
-  const { state, retry } = useApi(load, pollSeconds)
+  const { state, retry, refresh } = useApi(load, pollSeconds)
 
   if (state.status === 'loading') {
     return (
@@ -56,7 +56,7 @@ export function ApiView<T>({
           Couldn't refresh. Showing the last update. {state.refreshError}
         </p>
       )}
-      {children(state.data)}
+      {children(state.data, refresh)}
     </>
   )
 }

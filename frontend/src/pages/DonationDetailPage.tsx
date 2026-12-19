@@ -5,10 +5,10 @@ import { useApp } from '../app/AppContext'
 import { ApiView } from '../components/ApiView'
 import { Countdown } from '../components/Countdown'
 import { Deadline } from '../components/Deadline'
+import { FoodBadges } from '../components/FoodBadges'
 import { CardList } from '../components/Page'
 import { StatusBadge } from '../components/StatusBadge'
 import { StatusStepper } from '../components/StatusStepper'
-import { Badge } from '../components/ui/badge'
 import { Card } from '../components/ui/card'
 import { isClosed, statusMessage } from '../lib/donationStatus'
 import { formatDateTime, humanize } from '../lib/format'
@@ -66,16 +66,8 @@ function Detail({ donation, reviewReasons }: { donation: Donation; reviewReasons
       </Card>
 
       <Card>
-        <h2 className="font-bold text-maroon">{donation.plates} plates</h2>
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {donation.foodItems.map((item, index) => (
-            <li key={index}>
-              <Badge tone={item.isVeg ? 'leaf' : 'rose'}>
-                {item.name} ({item.isVeg ? 'veg' : 'non-veg'})
-              </Badge>
-            </li>
-          ))}
-        </ul>
+        <h2 className="mb-2 font-bold text-maroon">{donation.plates} plates</h2>
+        <FoodBadges items={donation.foodItems} />
         <p className="mt-2 text-sm text-muted">
           {humanize(donation.category)}
           {donation.storageCondition && `, ${humanize(donation.storageCondition).toLowerCase()}`}. Pickup:{' '}

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createDonation, type EventType, type StorageCondition } from '../api'
 import { useApp } from '../app/AppContext'
@@ -12,6 +12,7 @@ import { Choice, Field, Input, Select, Textarea } from '../components/ui/field'
 import { initialValues, needsReview, storageOptions, toRequest, type DonationFormValues } from '../lib/donationForm'
 import { humanize, toLocalInput } from '../lib/format'
 import { errorMessage } from '../lib/useApi'
+import { useIdempotencyKey } from '../lib/useIdempotencyKey'
 
 const yesNo = [
   { value: true, label: 'Yes' },
@@ -33,8 +34,7 @@ export function NewDonationPage() {
   const [values, setValues] = useState(() => initialValues(config, persona))
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Retrying the same donation reuses its key, so a lost response can't create it twice.
-  const lastAttempt = useRef({ body: '', key: '' })
+  const idempotencyKey = useIdempotencyKey()
 
   const set = (change: Partial<DonationFormValues>) => setValues((previous) => ({ ...previous, ...change }))
   const cooked = values.category === 'cooked'
@@ -49,9 +49,7 @@ export function NewDonationPage() {
     setError(null)
     try {
       const request = toRequest(values)
-      const body = JSON.stringify(request)
-      if (lastAttempt.current.body !== body) lastAttempt.current = { body, key: crypto.randomUUID() }
-      const response = await createDonation(request, lastAttempt.current.key)
+      const response = await createDonation(request, idempotencyKey('create', request))
       await navigate(`/donor/donations/${encodeURIComponent(response.donationId)}`, {
         replace: true,
         state: { reviewReasons: response.reviewReasons },

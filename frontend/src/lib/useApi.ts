@@ -13,7 +13,16 @@ export type ApiState<T> =
  * Loads on mount and, with `pollSeconds`, keeps refreshing while the tab is visible.
  * Pass a stable `load` function (module-level or from useCallback).
  */
-export function useApi<T>(load: () => Promise<T>, pollSeconds?: number): { state: ApiState<T>; retry: () => void } {
+export function useApi<T>(
+  load: () => Promise<T>,
+  pollSeconds?: number,
+): {
+  state: ApiState<T>
+  /** Start over from the loading state. */
+  retry: () => void
+  /** Load again now and keep showing the current data. Drops any response already on its way. */
+  refresh: () => void
+} {
   const [state, setState] = useState<ApiState<T>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
@@ -61,12 +70,13 @@ export function useApi<T>(load: () => Promise<T>, pollSeconds?: number): { state
     }
   }, [load, pollSeconds, attempt])
 
+  const refresh = useCallback(() => setAttempt((value) => value + 1), [])
   const retry = useCallback(() => {
     setState({ status: 'loading' })
-    setAttempt((value) => value + 1)
-  }, [])
+    refresh()
+  }, [refresh])
 
-  return { state, retry }
+  return { state, retry, refresh }
 }
 
 export const errorMessage = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.')
