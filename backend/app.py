@@ -32,6 +32,16 @@ from timeutil import isoformat, utcnow
 PUBLIC_PATHS = {("GET", "/health"), ("GET", "/config"), ("GET", "/demo/personas")}
 
 
+def _json_default(value: Any) -> Any:
+    from decimal import Decimal
+
+    if isinstance(value, Decimal):
+        if value % 1 == 0:
+            return int(value)
+        return float(value)
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
 def _headers(event: dict[str, Any]) -> dict[str, str]:
     raw = event.get("headers") or {}
     return {str(key): str(value) for key, value in raw.items() if value is not None}
@@ -94,7 +104,7 @@ def _response(status: int, payload: Any, headers: dict[str, str]) -> dict[str, A
     return {
         "statusCode": status,
         "headers": _cors_headers(headers),
-        "body": "" if payload is None else json.dumps(payload),
+        "body": "" if payload is None else json.dumps(payload, default=_json_default),
     }
 
 

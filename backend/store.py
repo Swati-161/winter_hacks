@@ -6,10 +6,33 @@ import json
 import os
 import threading
 from copy import deepcopy
+from decimal import Decimal
 from typing import Any, Protocol
 
 import config
 import seed_data
+
+
+def to_dynamo(value: Any) -> Any:
+    if isinstance(value, float):
+        return Decimal(str(value))
+    if isinstance(value, dict):
+        return {key: to_dynamo(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [to_dynamo(item) for item in value]
+    return value
+
+
+def from_dynamo(value: Any) -> Any:
+    if isinstance(value, Decimal):
+        if value % 1 == 0:
+            return int(value)
+        return float(value)
+    if isinstance(value, dict):
+        return {key: from_dynamo(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [from_dynamo(item) for item in value]
+    return value
 
 
 class Store(Protocol):
@@ -219,7 +242,7 @@ class DynamoStore:
 
     def _get(self, table: Any, key: dict[str, str]) -> dict[str, Any] | None:
         item = table.get_item(Key=key).get("Item")
-        return dict(item) if item else None
+        return from_dynamo(dict(item)) if item else None
 
     def _scan(self, table: Any) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
@@ -228,7 +251,7 @@ class DynamoStore:
         while "LastEvaluatedKey" in response:
             response = table.scan(ExclusiveStartKey=response["LastEvaluatedKey"])
             items.extend(response.get("Items", []))
-        return [dict(item) for item in items]
+        return [from_dynamo(dict(item)) for item in items]
 
     def get_user(self, user_id: str) -> dict[str, Any] | None:
         return self._get(self.users, {"userId": user_id})
@@ -237,7 +260,7 @@ class DynamoStore:
         return self._scan(self.users)
 
     def put_user(self, item: dict[str, Any]) -> None:
-        self.users.put_item(Item=item)
+        self.users.put_item(Item=to_dynamo(item))
 
     def get_ngo(self, ngo_id: str) -> dict[str, Any] | None:
         return self._get(self.ngos, {"ngoId": ngo_id})
@@ -246,7 +269,7 @@ class DynamoStore:
         return self._scan(self.ngos)
 
     def put_ngo(self, item: dict[str, Any]) -> None:
-        self.ngos.put_item(Item=item)
+        self.ngos.put_item(Item=to_dynamo(item))
 
     def get_donation(self, donation_id: str) -> dict[str, Any] | None:
         return self._get(self.donations, {"donationId": donation_id})
@@ -255,7 +278,7 @@ class DynamoStore:
         return self._scan(self.donations)
 
     def put_donation(self, item: dict[str, Any]) -> None:
-        self.donations.put_item(Item=item)
+        self.donations.put_item(Item=to_dynamo(item))
 
     def get_allocation(self, allocation_id: str) -> dict[str, Any] | None:
         return self._get(self.allocations, {"allocationId": allocation_id})
@@ -264,7 +287,7 @@ class DynamoStore:
         return self._scan(self.allocations)
 
     def put_allocation(self, item: dict[str, Any]) -> None:
-        self.allocations.put_item(Item=item)
+        self.allocations.put_item(Item=to_dynamo(item))
 
     def get_idempotency(self, key: str) -> dict[str, Any] | None:
         return self._get(self.idempotency, {"idempotencyKey": key})
@@ -272,7 +295,7 @@ class DynamoStore:
     def put_idempotency(self, key: str, item: dict[str, Any]) -> None:
         payload = dict(item)
         payload["idempotencyKey"] = key
-        self.idempotency.put_item(Item=payload)
+        self.idempotency.put_item(Item=to_dynamo(payload))
 
     def get_volunteer(self, volunteer_id: str) -> dict[str, Any] | None:
         return self._get(self.volunteers, {"volunteerId": volunteer_id})
@@ -281,7 +304,7 @@ class DynamoStore:
         return self._scan(self.volunteers)
 
     def put_volunteer(self, item: dict[str, Any]) -> None:
-        self.volunteers.put_item(Item=item)
+        self.volunteers.put_item(Item=to_dynamo(item))
 
     def get_notification(self, user_id: str, notification_id: str) -> dict[str, Any] | None:
         item = self._get(self.notifications, {"userId": user_id, "notificationId": notification_id})
@@ -294,7 +317,7 @@ class DynamoStore:
         return [item for item in items if item.get("userId") == user_id]
 
     def put_notification(self, item: dict[str, Any]) -> None:
-        self.notifications.put_item(Item=item)
+        self.notifications.put_item(Item=to_dynamo(item))
 
     def list_agent_events(self, donation_id: str) -> list[dict[str, Any]]:
         items = [item for item in self._scan(self.agent_events) if item.get("donationId") == donation_id]
@@ -302,7 +325,7 @@ class DynamoStore:
         return items
 
     def put_agent_event(self, item: dict[str, Any]) -> None:
-        self.agent_events.put_item(Item=item)
+        self.agent_events.put_item(Item=to_dynamo(item))
 
     def is_empty(self) -> bool:
         return not self.list_users() and not self.list_ngos()

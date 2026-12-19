@@ -40,6 +40,11 @@ source .venv/bin/activate
 python3 -m unittest discover -s tests -v
 ```
 
-## AWS deploy (later)
+## AWS deploy
 
-The app currently runs on the local Python server. AWS CLI and SAM CLI are not installed on this machine yet. When those tools are set up, we will add the real deploy path then, not as a placeholder.
+```bash
+cd backend
+sam build
+sam deploy --stack-name feastforward --region ap-south-1 --capabilities CAPABILITY_IAM --resolve-s3
+python3.11 seed_aws.py
+```

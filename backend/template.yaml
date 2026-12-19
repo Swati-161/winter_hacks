@@ -1,0 +1,230 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: FeastForward API on Lambda, API Gateway, and DynamoDB
+
+Globals:
+  Function:
+    Runtime: python3.11
+    Timeout: 20
+    MemorySize: 256
+    Environment:
+      Variables:
+        DEMO_MODE: "true"
+        STORAGE: dynamodb
+        USERS_TABLE: !Ref UsersTable
+        NGOS_TABLE: !Ref NgosTable
+        DONATIONS_TABLE: !Ref DonationsTable
+        ALLOCATIONS_TABLE: !Ref AllocationsTable
+        IDEMPOTENCY_TABLE: !Ref IdempotencyTable
+        VOLUNTEERS_TABLE: !Ref VolunteersTable
+        NOTIFICATIONS_TABLE: !Ref NotificationsTable
+        AGENT_EVENTS_TABLE: !Ref AgentEventsTable
+        RESPONSE_TIMEOUT_MINUTES: "2"
+
+Resources:
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - http://localhost:5173
+          - http://localhost:4173
+          - http://127.0.0.1:5173
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+          - Idempotency-Key
+          - X-FeastForward-Demo
+          - X-FeastForward-Role
+          - X-FeastForward-User-Id
+          - X-FeastForward-Ngo-Id
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - OPTIONS
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handler.lambda_handler
+      CodeUri: .
+      Events:
+        Proxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: ANY
+        Root:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /
+            Method: ANY
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NgosTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DonationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AllocationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref IdempotencyTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VolunteersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NotificationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AgentEventsTable
+
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+
+  NgosTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: ngoId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: ngoId
+          KeyType: HASH
+
+  DonationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: donationId
+          AttributeType: S
+        - AttributeName: donorId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: donationId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: byDonor
+          KeySchema:
+            - AttributeName: donorId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  AllocationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: allocationId
+          AttributeType: S
+        - AttributeName: donationId
+          AttributeType: S
+        - AttributeName: ngoId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: allocationId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: byDonation
+          KeySchema:
+            - AttributeName: donationId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: byNgo
+          KeySchema:
+            - AttributeName: ngoId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  IdempotencyTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: idempotencyKey
+          AttributeType: S
+      KeySchema:
+        - AttributeName: idempotencyKey
+          KeyType: HASH
+
+  VolunteersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: volunteerId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: volunteerId
+          KeyType: HASH
+
+  NotificationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: notificationId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: notificationId
+          KeyType: RANGE
+
+  AgentEventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: donationId
+          AttributeType: S
+        - AttributeName: eventId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: donationId
+          KeyType: HASH
+        - AttributeName: eventId
+          KeyType: RANGE
+
+Outputs:
+  ApiUrl:
+    Description: HTTP API base URL
+    Value: !GetAtt HttpApi.ApiEndpoint
+  UsersTableName:
+    Value: !Ref UsersTable
+  NgosTableName:
+    Value: !Ref NgosTable
+  DonationsTableName:
+    Value: !Ref DonationsTable
+  AllocationsTableName:
+    Value: !Ref AllocationsTable
+  IdempotencyTableName:
+    Value: !Ref IdempotencyTable
+  VolunteersTableName:
+    Value: !Ref VolunteersTable
+  NotificationsTableName:
+    Value: !Ref NotificationsTable
+  AgentEventsTableName:
+    Value: !Ref AgentEventsTable
