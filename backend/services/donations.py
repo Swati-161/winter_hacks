@@ -7,6 +7,7 @@ from typing import Any
 import config
 from errors import ApiError, validation
 from ids import new_id
+from services.events import append_agent_event
 from services.lifecycle import apply_lazy_checks
 from services.matching import match_donation
 from services.safety import compute_safe_until, is_past_deadline, review_reasons
@@ -105,6 +106,13 @@ def create_donation(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, di
         "version": 1,
     }
     get_store().put_donation(donation)
+    append_agent_event(
+        donation_id,
+        "validate",
+        "Donation stored." if not reasons else "Donation needs human review: " + ", ".join(reasons),
+        tool_name="validate_donation",
+        outcome="needs_review" if reasons else "approved",
+    )
     if not reasons:
         match_donation(donation_id)
 

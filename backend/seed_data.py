@@ -143,6 +143,33 @@ def users() -> list[dict[str, Any]]:
             "active": True,
         },
         {
+            "userId": "demo-volunteer-2",
+            "role": "volunteer",
+            "displayName": "Volunteer Aman",
+            "email": None,
+            "ngoId": None,
+            "volunteerId": "vol_02",
+            "active": True,
+        },
+        {
+            "userId": "demo-volunteer-3",
+            "role": "volunteer",
+            "displayName": "Volunteer Kabir",
+            "email": None,
+            "ngoId": None,
+            "volunteerId": "vol_03",
+            "active": True,
+        },
+        {
+            "userId": "demo-volunteer-4",
+            "role": "volunteer",
+            "displayName": "Volunteer Meera",
+            "email": None,
+            "ngoId": None,
+            "volunteerId": "vol_04",
+            "active": True,
+        },
+        {
             "userId": "demo-admin-1",
             "role": "admin",
             "displayName": "Rescue Command",
@@ -165,6 +192,36 @@ def ngos() -> list[dict[str, Any]]:
         _ngo("ngo_07", "Ghaziabad Community Table", 28.6692, 77.4538, "Indirapuram, Ghaziabad", 90, 50, 2, True, "9999900007"),
         _ngo("ngo_08", "Dwarka Food Bank", 28.5921, 77.0460, "Dwarka, New Delhi", 110, 45, 1, False, "9999900008"),
     ]
+
+
+def volunteers() -> list[dict[str, Any]]:
+    now = utcnow()
+    start = isoformat(now.replace(hour=0, minute=0, second=0, microsecond=0))
+    end = isoformat(now.replace(hour=23, minute=59, second=0, microsecond=0))
+    records = [
+        ("vol_01", "Riya", 28.6200, 77.2100, 80),
+        ("vol_02", "Aman", 28.5800, 77.3200, 60),
+        ("vol_03", "Kabir", 28.6100, 77.2300, 100),
+        ("vol_04", "Meera", 28.5350, 77.2500, 50),
+    ]
+    items = []
+    for volunteer_id, name, lat, lng, capacity in records:
+        items.append(
+            {
+                "volunteerId": volunteer_id,
+                "name": name,
+                "lat": lat,
+                "lng": lng,
+                "available": True,
+                "vehicleCapacityPlates": capacity,
+                "reservedPlates": 0,
+                "availabilityStart": start,
+                "availabilityEnd": end,
+                "active": True,
+                "version": 1,
+            }
+        )
+    return items
 
 
 def historical() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:

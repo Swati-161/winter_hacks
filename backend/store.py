@@ -27,7 +27,16 @@ class Store(Protocol):
     def put_allocation(self, item: dict[str, Any]) -> None: ...
     def get_idempotency(self, key: str) -> dict[str, Any] | None: ...
     def put_idempotency(self, key: str, item: dict[str, Any]) -> None: ...
+    def get_volunteer(self, volunteer_id: str) -> dict[str, Any] | None: ...
+    def list_volunteers(self) -> list[dict[str, Any]]: ...
+    def put_volunteer(self, item: dict[str, Any]) -> None: ...
+    def get_notification(self, user_id: str, notification_id: str) -> dict[str, Any] | None: ...
+    def list_notifications(self, user_id: str | None = None) -> list[dict[str, Any]]: ...
+    def put_notification(self, item: dict[str, Any]) -> None: ...
+    def list_agent_events(self, donation_id: str) -> list[dict[str, Any]]: ...
+    def put_agent_event(self, item: dict[str, Any]) -> None: ...
     def is_empty(self) -> bool: ...
+    def volunteers_empty(self) -> bool: ...
 
 
 class LocalStore:
@@ -40,6 +49,9 @@ class LocalStore:
         self.donations: dict[str, dict[str, Any]] = {}
         self.allocations: dict[str, dict[str, Any]] = {}
         self.idempotency: dict[str, dict[str, Any]] = {}
+        self.volunteers: dict[str, dict[str, Any]] = {}
+        self.notifications: dict[str, dict[str, Any]] = {}
+        self.agent_events: dict[str, dict[str, Any]] = {}
         if persist:
             self._load()
 
@@ -53,6 +65,9 @@ class LocalStore:
         self.donations = payload.get("donations", {})
         self.allocations = payload.get("allocations", {})
         self.idempotency = payload.get("idempotency", {})
+        self.volunteers = payload.get("volunteers", {})
+        self.notifications = payload.get("notifications", {})
+        self.agent_events = payload.get("agentEvents", {})
 
     def _save(self) -> None:
         if not self.persist:
@@ -63,6 +78,9 @@ class LocalStore:
             "donations": self.donations,
             "allocations": self.allocations,
             "idempotency": self.idempotency,
+            "volunteers": self.volunteers,
+            "notifications": self.notifications,
+            "agentEvents": self.agent_events,
         }
         tmp_path = f"{self.path}.tmp"
         with open(tmp_path, "w", encoding="utf-8") as handle:
@@ -133,9 +151,56 @@ class LocalStore:
             self.idempotency[key] = deepcopy(item)
             self._save()
 
+    def get_volunteer(self, volunteer_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            return self._clone(self.volunteers.get(volunteer_id))
+
+    def list_volunteers(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [deepcopy(item) for item in self.volunteers.values()]
+
+    def put_volunteer(self, item: dict[str, Any]) -> None:
+        with self._lock:
+            self.volunteers[item["volunteerId"]] = deepcopy(item)
+            self._save()
+
+    def get_notification(self, user_id: str, notification_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            item = self.notifications.get(notification_id)
+            if item is None or item.get("userId") != user_id:
+                return None
+            return deepcopy(item)
+
+    def list_notifications(self, user_id: str | None = None) -> list[dict[str, Any]]:
+        with self._lock:
+            items = [deepcopy(item) for item in self.notifications.values()]
+        if user_id is None:
+            return items
+        return [item for item in items if item.get("userId") == user_id]
+
+    def put_notification(self, item: dict[str, Any]) -> None:
+        with self._lock:
+            self.notifications[item["notificationId"]] = deepcopy(item)
+            self._save()
+
+    def list_agent_events(self, donation_id: str) -> list[dict[str, Any]]:
+        with self._lock:
+            items = [deepcopy(item) for item in self.agent_events.values() if item.get("donationId") == donation_id]
+        items.sort(key=lambda item: item.get("timestamp") or "")
+        return items
+
+    def put_agent_event(self, item: dict[str, Any]) -> None:
+        with self._lock:
+            self.agent_events[item["eventId"]] = deepcopy(item)
+            self._save()
+
     def is_empty(self) -> bool:
         with self._lock:
             return not self.users and not self.ngos
+
+    def volunteers_empty(self) -> bool:
+        with self._lock:
+            return not self.volunteers
 
 
 class DynamoStore:
@@ -148,6 +213,9 @@ class DynamoStore:
         self.donations = resource.Table(config.DONATIONS_TABLE)
         self.allocations = resource.Table(config.ALLOCATIONS_TABLE)
         self.idempotency = resource.Table(config.IDEMPOTENCY_TABLE)
+        self.volunteers = resource.Table(config.VOLUNTEERS_TABLE)
+        self.notifications = resource.Table(config.NOTIFICATIONS_TABLE)
+        self.agent_events = resource.Table(config.AGENT_EVENTS_TABLE)
 
     def _get(self, table: Any, key: dict[str, str]) -> dict[str, Any] | None:
         item = table.get_item(Key=key).get("Item")
@@ -206,8 +274,41 @@ class DynamoStore:
         payload["idempotencyKey"] = key
         self.idempotency.put_item(Item=payload)
 
+    def get_volunteer(self, volunteer_id: str) -> dict[str, Any] | None:
+        return self._get(self.volunteers, {"volunteerId": volunteer_id})
+
+    def list_volunteers(self) -> list[dict[str, Any]]:
+        return self._scan(self.volunteers)
+
+    def put_volunteer(self, item: dict[str, Any]) -> None:
+        self.volunteers.put_item(Item=item)
+
+    def get_notification(self, user_id: str, notification_id: str) -> dict[str, Any] | None:
+        item = self._get(self.notifications, {"userId": user_id, "notificationId": notification_id})
+        return item
+
+    def list_notifications(self, user_id: str | None = None) -> list[dict[str, Any]]:
+        items = self._scan(self.notifications)
+        if user_id is None:
+            return items
+        return [item for item in items if item.get("userId") == user_id]
+
+    def put_notification(self, item: dict[str, Any]) -> None:
+        self.notifications.put_item(Item=item)
+
+    def list_agent_events(self, donation_id: str) -> list[dict[str, Any]]:
+        items = [item for item in self._scan(self.agent_events) if item.get("donationId") == donation_id]
+        items.sort(key=lambda item: item.get("timestamp") or "")
+        return items
+
+    def put_agent_event(self, item: dict[str, Any]) -> None:
+        self.agent_events.put_item(Item=item)
+
     def is_empty(self) -> bool:
         return not self.list_users() and not self.list_ngos()
+
+    def volunteers_empty(self) -> bool:
+        return not self.list_volunteers()
 
 
 _STORE: Store | None = None
@@ -230,14 +331,19 @@ def set_store(store: Store) -> None:
 
 
 def seed_if_needed(store: Store) -> None:
-    if not store.is_empty():
-        return
+    if store.is_empty():
+        for user in seed_data.users():
+            store.put_user(user)
+        for ngo in seed_data.ngos():
+            store.put_ngo(ngo)
+        donations, allocations = seed_data.historical()
+        for donation in donations:
+            store.put_donation(donation)
+        for allocation in allocations:
+            store.put_allocation(allocation)
     for user in seed_data.users():
-        store.put_user(user)
-    for ngo in seed_data.ngos():
-        store.put_ngo(ngo)
-    donations, allocations = seed_data.historical()
-    for donation in donations:
-        store.put_donation(donation)
-    for allocation in allocations:
-        store.put_allocation(allocation)
+        if store.get_user(user["userId"]) is None:
+            store.put_user(user)
+    if store.volunteers_empty():
+        for volunteer in seed_data.volunteers():
+            store.put_volunteer(volunteer)

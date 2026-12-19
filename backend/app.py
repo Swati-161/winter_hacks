@@ -12,11 +12,20 @@ from urllib.parse import parse_qs
 import config
 from auth import authenticate
 from errors import ApiError
-from services.allocations import accept_allocation, get_allocation, list_allocations, reject_allocation
+from services.allocations import (
+    accept_allocation,
+    deliver_allocation,
+    get_allocation,
+    list_allocations,
+    reject_allocation,
+)
+from services.audit import list_agent_events
 from services.donations import create_donation, get_donation, list_donations
 from services.estimate import estimate_surplus
 from services.ngos import get_ngo, list_ngos, patch_ngo
+from services.notifications import list_notifications, mark_read
 from services.stats import get_stats
+from services.volunteers import accept_task, create_volunteer, get_me, list_tasks, patch_me, pickup_allocation
 from store import get_store
 from timeutil import isoformat, utcnow
 
@@ -168,6 +177,9 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
         return _replay_or_store(headers, method, path, body, lambda: create_donation(user, body))
     if method == "GET" and path == "/donations":
         return 200, list_donations(user, query)
+    if method == "GET" and path.startswith("/donations/") and path.endswith("/agent-events"):
+        donation_id = path.split("/")[2]
+        return 200, list_agent_events(user, donation_id, query)
     if method == "GET" and path.startswith("/donations/") and path.count("/") == 2:
         return 200, get_donation(user, path.split("/")[2])
     if method == "GET" and path == "/ngos":
@@ -186,19 +198,36 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
     if method == "POST" and path.endswith("/reject") and path.startswith("/allocations/"):
         allocation_id = path.split("/")[2]
         return _replay_or_store(headers, method, path, body, lambda: (200, reject_allocation(user, allocation_id, body)))
+    if method == "POST" and path.endswith("/volunteer-accept") and path.startswith("/allocations/"):
+        allocation_id = path.split("/")[2]
+        return _replay_or_store(headers, method, path, body, lambda: (200, accept_task(user, allocation_id)))
+    if method == "POST" and path.endswith("/pickup") and path.startswith("/allocations/"):
+        allocation_id = path.split("/")[2]
+        return _replay_or_store(headers, method, path, body, lambda: (200, pickup_allocation(user, allocation_id)))
+    if method == "POST" and path.endswith("/deliver") and path.startswith("/allocations/"):
+        allocation_id = path.split("/")[2]
+        return _replay_or_store(headers, method, path, body, lambda: (200, deliver_allocation(user, allocation_id, body)))
+    if method == "POST" and path == "/volunteers":
+        return 201, create_volunteer(user, body)
+    if method == "GET" and path == "/volunteers/me":
+        return 200, get_me(user)
+    if method == "PATCH" and path == "/volunteers/me":
+        return 200, patch_me(user, body)
+    if method == "GET" and path == "/volunteers/me/tasks":
+        return 200, list_tasks(user)
+    if method == "GET" and path == "/notifications":
+        return 200, list_notifications(user, query)
+    if method == "PATCH" and path.startswith("/notifications/") and path.count("/") == 2:
+        return 200, mark_read(user, path.split("/")[2], body)
     if method == "GET" and path == "/stats":
         return 200, get_stats()
 
     later = (
-        path.startswith("/allocations/")
-        or path.startswith("/volunteers")
-        or path.startswith("/notifications")
-        or path.startswith("/routes/")
+        path.startswith("/routes/")
         or path in {"/uploads/presign", "/ai/parse-donation", "/command-centre"}
-        or path.endswith("/agent-events")
     )
     if later:
-        raise ApiError(404, "NOT_FOUND", "This endpoint is not available in Phase 1.")
+        raise ApiError(404, "NOT_FOUND", "This endpoint is not available in Phase 2.")
     raise ApiError(404, "NOT_FOUND", "Route not found.")
 
 

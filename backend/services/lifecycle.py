@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import config
+from services.events import append_agent_event, notify
 from services.matching import match_donation, refresh_donation_aggregates, release_allocation
 from store import get_store
 from timeutil import isoformat, parse_iso, utcnow
@@ -39,6 +40,8 @@ def _expire_or_timeout(donation: dict[str, Any], now) -> None:
             donation["status"] = "expired"
             donation["version"] = int(donation.get("version") or 1) + 1
             store.put_donation(donation)
+            notify(donation.get("donorId"), "donation_expired", "The operational deadline passed for this donation.", None, donation["donationId"])
+            append_agent_event(donation["donationId"], "expire", "Donation reached the operational deadline.", tool_name="validate_donation", outcome="expired")
         return
 
     for allocation in allocations:
@@ -66,6 +69,22 @@ def _expire_or_timeout(donation: dict[str, Any], now) -> None:
             )
             donation["agentLog"] = log[-config.AGENT_LOG_LIMIT :]
             store.put_donation(donation)
+            append_agent_event(
+                donation["donationId"],
+                "timeout",
+                "NGO did not respond before the response deadline.",
+                tool_name="reallocate_donation",
+                allocation_id=allocation["allocationId"],
+                ngo_id=allocation["ngoId"],
+                outcome="timed_out",
+            )
+            notify(
+                donation.get("donorId"),
+                "allocation_timed_out",
+                "An NGO did not respond in time. Replanning that quantity.",
+                allocation["allocationId"],
+                donation["donationId"],
+            )
             changed = True
 
     if changed:

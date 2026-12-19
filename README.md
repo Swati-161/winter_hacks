@@ -6,7 +6,7 @@ The product spec is the [Google Doc blueprint](https://docs.google.com/document/
 
 ## Current slice
 
-Phase 1 backend: demo auth, donations, greedy matching, NGO accept/reject, expiry, and impact stats. The local server is the working API for this slice.
+Phase 2 backend: Phase 1 plus volunteers, pickup/delivery, in-app notifications, and donation agent-event logs. The local server is the working API for this slice.
 
 Frontend is owned by the other teammate and should follow the API contracts.
 
@@ -42,4 +42,4 @@ python3 -m unittest discover -s tests -v
 
 ## AWS deploy (later)
 
-Phase 1 currently runs on the local Python server. AWS CLI and SAM CLI are not installed on this machine yet. When those tools are set up, we will add the real deploy path then, not as a placeholder.
+The app currently runs on the local Python server. AWS CLI and SAM CLI are not installed on this machine yet. When those tools are set up, we will add the real deploy path then, not as a placeholder.

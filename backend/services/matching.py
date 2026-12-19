@@ -7,7 +7,9 @@ from typing import Any
 import config
 from geo import haversine_km, travel_minutes
 from ids import new_id
+from services.events import append_agent_event, notify, user_for_ngo
 from services.serialize import ngo_capacity
+from services.volunteers import release_volunteer
 from store import get_store
 from timeutil import add_minutes, isoformat, minutes_between, parse_iso, utcnow
 
@@ -68,6 +70,7 @@ def release_allocation(allocation: dict[str, Any], restore_tried: bool) -> None:
     ngo["reservedPlates"] = max(0, reserved)
     ngo["version"] = int(ngo.get("version") or 1) + 1
     store.put_ngo(ngo)
+    release_volunteer(allocation)
 
 
 def _eligible(donation: dict[str, Any], ngo: dict[str, Any], remaining: int, now) -> dict[str, Any] | None:
@@ -135,6 +138,7 @@ def match_donation(donation_id: str) -> dict[str, Any] | None:
 
     donation["status"] = "matching"
     store.put_donation(donation)
+    append_agent_event(donation_id, "candidates", "Deterministic candidate filter and greedy allocation started.", tool_name="optimize_allocation")
 
     remaining = int(donation["plates"]) - int(donation.get("allocatedPlates") or 0)
     candidates = []
@@ -199,6 +203,22 @@ def match_donation(donation_id: str) -> dict[str, Any] | None:
             }
         )
         donation["agentLog"] = log[-config.AGENT_LOG_LIMIT :]
+        append_agent_event(
+            donation_id,
+            "assign",
+            reason,
+            tool_name="assign_ngo",
+            allocation_id=allocation_id,
+            ngo_id=ngo["ngoId"],
+        )
+        ngo_user = user_for_ngo(ngo["ngoId"])
+        notify(
+            ngo_user["userId"] if ngo_user else None,
+            "allocation_offered",
+            f"{take} plates offered from {donation.get('donorName')}.",
+            allocation_id,
+            donation_id,
+        )
 
     if created and not donation.get("matchedAt"):
         donation["matchedAt"] = isoformat(now)
