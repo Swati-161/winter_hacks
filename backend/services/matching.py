@@ -1,0 +1,212 @@
+"""Deterministic greedy matching used as the Phase 1 allocator."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import config
+from geo import haversine_km, travel_minutes
+from ids import new_id
+from services.serialize import ngo_capacity
+from store import get_store
+from timeutil import add_minutes, isoformat, minutes_between, parse_iso, utcnow
+
+
+def refresh_donation_aggregates(donation_id: str) -> dict[str, Any] | None:
+    store = get_store()
+    donation = store.get_donation(donation_id)
+    if donation is None:
+        return None
+    allocations = [item for item in store.list_allocations() if item["donationId"] == donation_id]
+    active = [item for item in allocations if item["status"] in config.ACTIVE_ALLOCATION_STATUSES]
+    donation["allocatedPlates"] = sum(int(item["allocatedPlates"]) for item in active)
+    donation["deliveredPlates"] = sum(int(item.get("deliveredPlates") or 0) for item in allocations if item["status"] == "delivered")
+    donation["peopleFed"] = sum(int(item.get("peopleFed") or 0) for item in allocations if item["status"] == "delivered")
+
+    if donation.get("status") == "expired":
+        store.put_donation(donation)
+        return donation
+    if donation.get("safetyReviewStatus") == "needs_review":
+        donation["status"] = "needs_review"
+        store.put_donation(donation)
+        return donation
+
+    remaining = int(donation["plates"]) - int(donation["allocatedPlates"])
+    statuses = {item["status"] for item in active}
+    if donation["deliveredPlates"] >= donation["plates"] and donation["plates"] > 0:
+        donation["status"] = "delivered"
+        donation["deliveredAt"] = donation.get("deliveredAt") or isoformat(utcnow())
+    elif donation["deliveredPlates"] > 0 and remaining == 0 and statuses <= {"delivered"}:
+        donation["status"] = "delivered"
+    elif donation["deliveredPlates"] > 0:
+        donation["status"] = "partially_delivered"
+    elif "picked_up" in statuses:
+        donation["status"] = "in_transit"
+    elif "accepted" in statuses and remaining == 0:
+        donation["status"] = "accepted"
+    elif "accepted" in statuses:
+        donation["status"] = "partially_matched"
+    elif remaining == 0 and active:
+        donation["status"] = "matched"
+    elif active and remaining > 0:
+        donation["status"] = "partially_matched"
+    elif donation.get("status") == "matching":
+        donation["status"] = "unmatched"
+    elif not active:
+        donation["status"] = "unmatched" if donation.get("matchedAt") else donation.get("status") or "pending"
+
+    store.put_donation(donation)
+    return donation
+
+
+def release_allocation(allocation: dict[str, Any], restore_tried: bool) -> None:
+    store = get_store()
+    ngo = store.get_ngo(allocation["ngoId"])
+    if ngo is None:
+        return
+    reserved = int(ngo.get("reservedPlates") or 0) - int(allocation["allocatedPlates"])
+    ngo["reservedPlates"] = max(0, reserved)
+    ngo["version"] = int(ngo.get("version") or 1) + 1
+    store.put_ngo(ngo)
+
+
+def _eligible(donation: dict[str, Any], ngo: dict[str, Any], remaining: int, now) -> dict[str, Any] | None:
+    if not ngo.get("active"):
+        return None
+    if ngo["ngoId"] in (donation.get("triedNgoIds") or []):
+        return None
+    available, unmet = ngo_capacity(ngo)
+    if available <= 0 or unmet <= 0:
+        return None
+    if donation.get("containsNonVeg") and not ngo.get("acceptsNonVeg"):
+        return None
+    storage = donation.get("storageCondition")
+    capabilities = ngo.get("storageCapabilities") or []
+    if capabilities and storage not in capabilities and not (
+        donation.get("category") == "packaged" and "refrigerated" in capabilities and storage == "packaged_refrigerated"
+    ):
+        return None
+
+    distance = haversine_km(donation["lat"], donation["lng"], ngo["lat"], ngo["lng"])
+    if distance > config.MAX_RADIUS_KM:
+        return None
+    eta = travel_minutes(distance)
+    deadline = parse_iso(donation.get("safeUntil"))
+    if deadline is None:
+        return None
+    needed = config.PICKUP_LEAD_MINUTES + eta + config.UNLOAD_MINUTES + config.SAFETY_BUFFER_MINUTES
+    if minutes_between(deadline, now) < needed:
+        return None
+
+    take_cap = min(available, unmet, remaining)
+    fit = min(ngo["capacityPlates"], remaining) / max(ngo["capacityPlates"], remaining)
+    score = (
+        config.W_DIST * (1 - distance / config.MAX_RADIUS_KM)
+        + config.W_NEED * (int(ngo["needLevel"]) / 3)
+        + config.W_FIT * fit
+    )
+    fill_ratio = take_cap / max(remaining, 1)
+    return {
+        "ngo": ngo,
+        "distanceKm": distance,
+        "etaMinutes": round(eta),
+        "score": score,
+        "takeCap": take_cap,
+        "fillRatio": fill_ratio,
+    }
+
+
+def match_donation(donation_id: str) -> dict[str, Any] | None:
+    store = get_store()
+    donation = store.get_donation(donation_id)
+    if donation is None:
+        return None
+    if donation.get("safetyReviewStatus") != "approved" or not donation.get("safeUntil"):
+        donation["status"] = "needs_review"
+        store.put_donation(donation)
+        return donation
+
+    now = utcnow()
+    deadline = parse_iso(donation["safeUntil"])
+    if deadline and now >= deadline:
+        donation["status"] = "expired"
+        store.put_donation(donation)
+        return donation
+
+    donation["status"] = "matching"
+    store.put_donation(donation)
+
+    remaining = int(donation["plates"]) - int(donation.get("allocatedPlates") or 0)
+    candidates = []
+    for ngo in store.list_ngos():
+        item = _eligible(donation, ngo, remaining, now)
+        if item:
+            candidates.append(item)
+
+    candidates.sort(key=lambda item: (item["fillRatio"] >= config.MIN_CAPACITY_FILL, item["score"]), reverse=True)
+
+    created = []
+    for candidate in candidates:
+        if remaining <= 0:
+            break
+        ngo = store.get_ngo(candidate["ngo"]["ngoId"])
+        if ngo is None:
+            continue
+        available, unmet = ngo_capacity(ngo)
+        take = min(remaining, available, unmet)
+        if take <= 0:
+            continue
+        allocation_id = new_id("alc")
+        reason = (
+            f"{take} plates, {candidate['distanceKm']:.1f} km, ETA {candidate['etaMinutes']} min, "
+            f"NGO needLevel {ngo['needLevel']}."
+        )
+        allocation = {
+            "allocationId": allocation_id,
+            "donationId": donation_id,
+            "ngoId": ngo["ngoId"],
+            "volunteerId": None,
+            "allocatedPlates": take,
+            "deliveredPlates": 0,
+            "peopleFed": 0,
+            "status": "matched",
+            "matchReason": reason,
+            "routeEtaMinutes": candidate["etaMinutes"],
+            "safeUntil": donation["safeUntil"],
+            "matchedAt": isoformat(now),
+            "responseDeadline": isoformat(add_minutes(now, config.RESPONSE_TIMEOUT_MINUTES)),
+            "acceptedAt": None,
+            "pickedUpAt": None,
+            "deliveredAt": None,
+            "rejectionReason": None,
+            "createdAt": isoformat(now),
+            "version": 1,
+        }
+        ngo["reservedPlates"] = int(ngo.get("reservedPlates") or 0) + take
+        ngo["version"] = int(ngo.get("version") or 1) + 1
+        store.put_ngo(ngo)
+        store.put_allocation(allocation)
+        created.append(allocation)
+        remaining -= take
+
+        log = list(donation.get("agentLog") or [])
+        log.append(
+            {
+                "at": isoformat(now),
+                "action": "assign",
+                "ngoId": ngo["ngoId"],
+                "reason": reason,
+            }
+        )
+        donation["agentLog"] = log[-config.AGENT_LOG_LIMIT :]
+
+    if created and not donation.get("matchedAt"):
+        donation["matchedAt"] = isoformat(now)
+    if created:
+        if len(created) == 1:
+            donation["matchReason"] = created[0]["matchReason"]
+        else:
+            donation["matchReason"] = f"Split across {len(created)} NGOs by capacity and travel time."
+        donation["matchSource"] = "greedy_fallback"
+    store.put_donation(donation)
+    return refresh_donation_aggregates(donation_id)
