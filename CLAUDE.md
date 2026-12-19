@@ -4,43 +4,41 @@ Hackathon project (WeMakeDevs × AWS Winter Hacks). Two developers working in pa
 
 ## Source of truth
 - `docs/API_CONTRACTS.md`: every HTTP shape, frozen. Never rename fields, invent query params or change response shapes. If a change is unavoidable: update the contract first, add a note at the top of `PROGRESS.md`, then change the code.
-- `docs/SPEC.md`: product background. Where it disagrees with the contract or with this file, **this file and the contract win**.
+- Product spec: the Google Doc blueprint linked in `README.md`. Where it disagrees with the contract or with this file, **this file and the contract win**.
 - `PROGRESS.md`: live status (deployed API URL, seeded IDs, what's done and what's next). Update it at the end of every task.
 
-## Repo layout
+## Repo layout (keep this structure; do not reorganise into new packages)
 ```
 backend/
-  template.yaml              # AWS SAM: HTTP API, Lambdas, DynamoDB tables
-  samconfig.toml
-  src/feastforward/
-    handlers/                # thin Lambda handlers: parse request → call domain → format response
-    domain/                  # pure Python, no AWS calls: matching.py, status.py, safety.py, estimate.py, capacity.py
-    repo/                    # DynamoDB access only (boto3), conditional writes live here
-    ai/                      # Bedrock calls (parse, agent), always with a fallback
-    auth.py                  # demo-header auth now, Cognito JWT later
-    config.py                # reads ALL tunables from env vars; validates on startup
-    errors.py                # error shape from contract §5
-  tests/                     # pytest for domain/ only
-  seed/seed.py
+  app.py                     # HTTP router shared by local server and Lambda
+  handler.py                 # Lambda entrypoint: handler.lambda_handler
+  local_server.py            # local API on http://127.0.0.1:3000 (no AWS needed)
+  store.py                   # Store interface: LocalStore (JSON file) + DynamoStore (boto3)
+  auth.py  config.py  errors.py  geo.py  ids.py  timeutil.py  seed_data.py
+  services/                  # business logic: matching, lifecycle, safety, estimate, allocations, donations, ngos, stats, serialize
+  ai/                        # (P2) Bedrock calls, always with a fallback
+  tests/                     # unittest
+  template.yaml              # (to add) AWS SAM: HTTP API, Lambda, DynamoDB tables
 frontend/                    # React + Vite + Tailwind (+ shadcn/ui), TypeScript
   src/api/                   # typed client + mocks (contract §17, §18)
-docs/
+docs/API_CONTRACTS.md
 PROGRESS.md
 ```
 
 ## Commands
-- Backend tests: `cd backend && pytest -q`
+- Local API: `cd backend && source .venv/bin/activate && DEMO_MODE=true python local_server.py`
+- Backend tests: `cd backend && python -m unittest discover -s tests -v`
+- Reset local data: delete `backend/.local-data.json` (re-seeds on next request)
 - Backend build/deploy: `cd backend && sam build && sam deploy` (first time: `sam deploy --guided`)
-- Seed: `cd backend && python seed/seed.py --region ap-south-1`
 - Frontend: `cd frontend && npm install && npm run dev`
 - Check Bedrock models in the region: `aws bedrock list-foundation-models --region ap-south-1 --query "modelSummaries[].modelId"`
 
 ## Hard rules
-1. **Keep handlers thin.** Business logic goes in `domain/` (pure functions, unit-tested), AWS I/O in `repo/` and `ai/`.
+1. **Keep the router thin.** Business logic goes in `services/`, persistence only in `store.py`, Bedrock only in `ai/`. Any new store method must be implemented in BOTH `LocalStore` and `DynamoStore`.
 2. **No hard-coded tunables.** Everything in contract §9.2 `/config` and the spec's config table comes from `config.py` (env vars with defaults).
 3. **Every Bedrock call has a deterministic fallback** and a timeout. The demo must never break because of AI.
 4. **Wording:** `safeUntil` is an *operational redistribution deadline*. Never write "safe to eat" or imply the software certifies food safety, in UI text, API messages or the README.
-5. **All status changes and capacity changes use DynamoDB conditional writes / `TransactWriteItems`.** On a condition failure, re-read and return the current state (409 when the contract says so).
+5. **Concurrency:** always check the current status before a transition and return 409 when the contract says so. Full DynamoDB conditional writes / transactions are a later hardening step: don't add them unless asked.
 6. Label seed data as synthetic and kg/CO₂e as estimates in the UI.
 7. Don't run `sam delete`, delete tables or change IAM outside `template.yaml` without asking me.
 8. Commit after each working step with a clear message. Don't leave `main` broken.
@@ -53,6 +51,8 @@ PROGRESS.md
 - **Capacity bookkeeping:** allocation created → `ngo.reservedPlates += allocatedPlates`. Rejected / timed out / expired → `reservedPlates -= allocatedPlates`. Delivered → `reservedPlates -= allocatedPlates` and `demandPlates -= deliveredPlates` (floor 0). `availableCapacityPlates = capacityPlates - reservedPlates`; `unmetDemandPlates = demandPlates - reservedPlates` (floor 0).
 - **Lazy expiry** affects only allocations in `matched` status and plates not yet allocated. `accepted` allocations past the deadline can't be picked up. `picked_up` allocations can still be delivered.
 - **Donation status** is derived, checked in this order (first match wins): `needs_review` → `expired` (deadline passed AND nothing delivered AND nothing picked up) → `delivered` (deliveredPlates == plates, or all allocations resolved with delivered > 0 and the rest expired) → `partially_delivered` (delivered > 0) → `in_transit` (any picked_up) → `accepted` (any accepted) → `partially_matched` (0 < allocated < plates) → `matched` (allocated == plates) → `unmatched` (matching done, allocated == 0) → `matching` / `pending`.
+- **Timestamps:** API inputs must be ISO 8601 with a timezone (`Z` or an offset). Reject naive or unparseable timestamps with 400 `VALIDATION_ERROR`, never a 500. The frontend always sends `new Date(value).toISOString()`.
+- **DynamoDB types:** convert float→`Decimal` on write and `Decimal`→int/float on read inside `DynamoStore`, so services only ever see plain Python numbers.
 - **Storage/category combos:** cooked → `hot_held | room_temp | refrigerated | frozen`; packaged → `packaged_ambient | packaged_refrigerated`. Any mismatch → `needs_review`.
 - **Phase order (overrides the contract's P2/P3 labels):**
   - **P1:** contract P1 endpoints + `pickup` (NGO) + `deliver`. Persona switcher, donor form, NGO inbox, donation detail, Impact.
