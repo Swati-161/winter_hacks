@@ -1,116 +1,136 @@
-import { useState } from 'react'
-import { listMyTasks, pickupAllocation, volunteerAcceptTask, type VolunteerTask } from '../api'
+import { listAllocations, listMyTasks, pickupAllocation, volunteerAcceptTask, type VolunteerTask } from '../api'
 import { useApp } from '../app/AppContext'
 import { ApiView } from '../components/ApiView'
-import { Deadline } from '../components/Deadline'
+import { Countdown } from '../components/Countdown'
+import { ErrorBar } from '../components/ErrorBar'
 import { CardList, Page } from '../components/Page'
 import { StatusBadge } from '../components/StatusBadge'
 import { Button } from '../components/ui/button'
 import { buttonClass } from '../components/ui/buttonClass'
-import { errorMessage } from '../lib/useApi'
+import { VolunteerProfile } from '../components/VolunteerProfile'
+import { directionsUrl } from '../lib/maps'
+import { useAction, useActionRunner, type RunAction } from '../lib/useActions'
 import { useIdempotencyKey } from '../lib/useIdempotencyKey'
+import { useServerNow } from '../lib/useServerNow'
 
-const load = () => listMyTasks()
+/** Tasks come without `serverTime` (contract §10.5), so take it from an allocation read. */
+async function load() {
+  const [{ items }, { serverTime }] = await Promise.all([listMyTasks(), listAllocations({ limit: 1 })])
+  return { tasks: items, serverTime }
+}
 
-const directionsUrl = ({ lat, lng }: { lat: number; lng: number }) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+const waitingForPickup = (task: VolunteerTask) => task.status === 'assigned' || task.status === 'accepted'
+const isPast = (deadline: string | null, now: number) => deadline !== null && now >= Date.parse(deadline)
 
-function TaskCard({
-  task,
-  run,
-}: {
-  task: VolunteerTask
-  run: (action: () => Promise<unknown>) => Promise<boolean>
-}) {
+/** Still needs attention. Food not picked up by the deadline does not. */
+const isCurrent = (task: VolunteerTask, serverTime: string) =>
+  task.status === 'picked_up' || (waitingForPickup(task) && !isPast(task.safeUntil, Date.parse(serverTime)))
+
+function TaskActions({ task, serverTime, run }: { task: VolunteerTask; serverTime: string; run: RunAction }) {
+  const passed = isPast(task.safeUntil, useServerNow(serverTime))
+  const { busy, start } = useAction(run)
   const key = useIdempotencyKey()
-  const [busy, setBusy] = useState(false)
-  const passed = task.safeUntil !== null && Date.now() >= Date.parse(task.safeUntil)
+  const id = task.allocationId
 
-  const start = async (action: () => Promise<unknown>) => {
-    setBusy(true)
-    try {
-      await run(action)
-    } finally {
-      setBusy(false)
-    }
-  }
+  return task.status === 'assigned' ? (
+    <Button
+      disabled={busy || passed}
+      onClick={() => void start(() => volunteerAcceptTask(id, key('volunteer-accept', null)))}
+    >
+      Accept task
+    </Button>
+  ) : (
+    <Button disabled={busy || passed} onClick={() => void start(() => pickupAllocation(id, key('pickup', null)))}>
+      Confirm pickup
+    </Button>
+  )
+}
 
+function TaskCard({ task, serverTime, run }: { task: VolunteerTask; serverTime: string; run: RunAction }) {
+  const { pickup, dropoff } = task
+  const pickedUp = task.status === 'picked_up'
   return (
-    <>
+    <div className="grid gap-3">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="font-semibold">{task.allocatedPlates} plates</h2>
+        <h3 className="text-lg font-semibold">
+          {task.allocatedPlates} plates
+          {task.etaMinutes !== null && (
+            <span className="block text-sm font-normal text-muted">About {task.etaMinutes} min travel</span>
+          )}
+        </h3>
         <StatusBadge status={task.status} />
       </div>
-      <p className="mt-1">
-        From {task.pickup.label}, {task.pickup.addressText}
-      </p>
-      <p>
-        To {task.dropoff.label}, {task.dropoff.addressText}
-      </p>
-      <Deadline at={task.safeUntil} />
-      <p className="text-sm text-muted">{task.handlingNotes}</p>
-      {task.status !== 'delivered' && task.status !== 'cancelled' && (
-        <a href={directionsUrl(task.status === 'picked_up' ? task.dropoff : task.pickup)} target="_blank" rel="noreferrer" className={buttonClass('outline')}>
-          {task.status === 'picked_up' ? 'Directions to dropoff' : 'Directions to pickup'}
-        </a>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2">
+        <dt className="text-muted">Pickup</dt>
+        <dd>
+          <strong className="block">{pickup.label}</strong>
+          {pickup.addressText}
+        </dd>
+        <dt className="text-muted">Dropoff</dt>
+        <dd>
+          <strong className="block">{dropoff.label}</strong>
+          {dropoff.addressText}
+        </dd>
+      </dl>
+      {(waitingForPickup(task) || pickedUp) && (
+        <>
+          {task.safeUntil && (
+            <Countdown label="Redistribution deadline" safeUntil={task.safeUntil} serverTime={serverTime} />
+          )}
+          <p className="text-sm">{task.handlingNotes}</p>
+          <a
+            href={pickedUp ? directionsUrl(dropoff) : directionsUrl(dropoff, pickup)}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonClass('outline')}
+          >
+            {pickedUp ? 'Directions to dropoff' : 'Directions: pickup, then dropoff'}
+          </a>
+        </>
       )}
-      {task.status === 'assigned' && (
-        <Button
-          disabled={busy || passed}
-          onClick={() => void start(() => volunteerAcceptTask(task.allocationId, key('volunteer-accept', null)))}
-        >
-          Accept task
-        </Button>
-      )}
-      {task.status === 'accepted' && (
-        <Button
-          disabled={busy || passed}
-          onClick={() => void start(() => pickupAllocation(task.allocationId, key('pickup', null)))}
-        >
-          Confirm pickup
-        </Button>
-      )}
-      {task.status === 'picked_up' && <p className="text-sm text-muted">On the way. The NGO will confirm delivery.</p>}
-    </>
+      {/* Keyed by status, so the next step starts fresh. */}
+      {waitingForPickup(task) && <TaskActions key={task.status} task={task} serverTime={serverTime} run={run} />}
+      {pickedUp && <p className="font-medium">Waiting for {dropoff.label} to confirm delivery.</p>}
+    </div>
   )
 }
 
 export function VolunteerPage() {
   const { config } = useApp()
-  const [error, setError] = useState<string | null>(null)
+  const { error, clearError, runWith } = useActionRunner()
 
   return (
-    <Page title="My pickups" intro="Deliveries assigned to you.">
-      {error && (
-        <div
-          role="alert"
-          className="sticky top-20 z-5 mt-4 flex items-center justify-between gap-3 rounded-xl border border-maroon bg-rose-soft px-3 py-2"
-        >
-          <p className="min-w-0 break-words">{error}</p>
-          <Button variant="outline" onClick={() => setError(null)}>
-            Dismiss
-          </Button>
-        </div>
-      )}
+    <Page title="My pickups" intro="Collect food from donors and take it to NGOs.">
+      <VolunteerProfile />
+      <ErrorBar message={error} onDismiss={clearError} />
       <div className="mt-6">
         <ApiView load={load} pollSeconds={config.pollSeconds}>
-          {({ items }, refresh) => {
-            const run = async (action: () => Promise<unknown>) => {
-              setError(null)
-              try {
-                await action()
-                return true
-              } catch (problem) {
-                setError(errorMessage(problem))
-                return false
-              } finally {
-                refresh()
-              }
-            }
+          {({ tasks, serverTime }, refresh) => {
+            const run = runWith(refresh)
+            const current = tasks.filter((task) => isCurrent(task, serverTime))
+            const finished = tasks.filter((task) => !isCurrent(task, serverTime))
+            const card = (task: VolunteerTask) => <TaskCard task={task} serverTime={serverTime} run={run} />
             return (
-              <CardList items={items} itemKey={(item) => item.taskId} empty="No pickups assigned right now.">
-                {(item) => <TaskCard task={item} run={run} />}
-              </CardList>
+              <div className="grid gap-6">
+                <section>
+                  <h2 className="mb-3 text-lg font-bold text-maroon">Tasks ({current.length})</h2>
+                  <CardList
+                    items={current}
+                    itemKey={(task) => task.taskId}
+                    empty="No tasks yet. When an NGO accepts food near you, it appears here."
+                  >
+                    {card}
+                  </CardList>
+                </section>
+                {finished.length > 0 && (
+                  <section>
+                    <h2 className="mb-3 text-lg font-bold text-maroon">Finished ({finished.length})</h2>
+                    <CardList items={finished} itemKey={(task) => task.taskId} empty="">
+                      {card}
+                    </CardList>
+                  </section>
+                )}
+              </div>
             )
           }}
         </ApiView>

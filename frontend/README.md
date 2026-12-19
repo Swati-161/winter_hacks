@@ -33,4 +33,4 @@ Copy `.env.example` to `.env.local` to keep your settings. Other commands: `npm 
 - `src/components/ApiView.tsx`: loading, error and "not available yet" (404) states around a request. The volunteer endpoints return 404 on a backend without Phase 2.
 - `src/lib/useApi.ts`: loading and polling. Pass `pollSeconds` from `useApp().config`; polling pauses while the tab is hidden.
 - `src/components/Countdown.tsx`: time left to the operational deadline, on the server's clock.
-- `src/pages/`: `/donor` (list), `/donor/new` (form and estimator), `/donor/donations/:id` (live detail), `/ngo` (inbox and profile), `/volunteer`, `/impact`. The last two are read-only for now.
+- `src/pages/`: `/donor` (list), `/donor/new` (form and estimator), `/donor/donations/:id` (live detail), `/ngo` (inbox and profile), `/volunteer` (availability and tasks), `/impact`.

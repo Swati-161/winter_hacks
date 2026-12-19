@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { acceptAllocation, deliverAllocation, pickupAllocation, rejectAllocation, type Allocation } from '../api'
 import { formatDuration } from '../lib/format'
+import { useAction, type RunAction } from '../lib/useActions'
 import { useIdempotencyKey } from '../lib/useIdempotencyKey'
 import { useServerNow } from '../lib/useServerNow'
 import { Button } from './ui/button'
@@ -8,19 +9,6 @@ import { Field, Input, Textarea } from './ui/field'
 
 const REASON_MIN = 3
 const REASON_MAX = 280
-
-/** Runs one API action. Resolves to false when it failed; the inbox shows the message. */
-export type RunAction = (action: () => Promise<unknown>) => Promise<boolean>
-
-/** `busy` stays on after success: the card is replaced as soon as the inbox refreshes. */
-function useAction(run: RunAction) {
-  const [busy, setBusy] = useState(false)
-  const start = async (action: () => Promise<unknown>) => {
-    setBusy(true)
-    if (!(await run(action))) setBusy(false)
-  }
-  return { busy, start }
-}
 
 function useDeadlinePassed(allocation: Allocation) {
   const now = useServerNow(allocation.serverTime)
@@ -92,20 +80,33 @@ export function OfferActions({ allocation, run }: { allocation: Allocation; run:
   )
 }
 
-export function PickupAction({ allocation, run }: { allocation: Allocation; run: RunAction }) {
+/** For an NGO collecting the food itself because no volunteer was assigned. */
+export function SelfPickupAction({ allocation, run }: { allocation: Allocation; run: RunAction }) {
   const { passed } = useDeadlinePassed(allocation)
   const { busy, start } = useAction(run)
   const key = useIdempotencyKey()
-  const disabled = busy || passed
-
+  const id = allocation.allocationId
   return (
-    <Button disabled={disabled} onClick={() => void start(() => pickupAllocation(allocation.allocationId, key('pickup', null)))}>
+    <Button
+      variant="outline"
+      disabled={busy || passed}
+      onClick={() => void start(() => pickupAllocation(id, key('pickup', null)))}
+    >
       Confirm pickup
     </Button>
   )
 }
 
-export function DeliverAction({ allocation, run }: { allocation: Allocation; run: RunAction }) {
+export function DeliverAction({
+  allocation,
+  volunteer,
+  run,
+}: {
+  allocation: Allocation
+  /** Display name, when one is assigned. */
+  volunteer: string | null
+  run: RunAction
+}) {
   const { passed } = useDeadlinePassed(allocation)
   const { busy, start } = useAction(run)
   const key = useIdempotencyKey()
@@ -132,7 +133,7 @@ export function DeliverAction({ allocation, run }: { allocation: Allocation; run
           Mark delivered
         </Button>
         {waitingForVolunteer && !passed && (
-          <p className="text-sm text-muted">Available once the volunteer has picked up the food.</p>
+          <p className="text-sm text-muted">Waiting for {volunteer} to pick up.</p>
         )}
       </div>
     )

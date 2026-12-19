@@ -3,6 +3,7 @@ import { USE_MOCKS } from '../api'
 import { useApp } from '../app/AppContext'
 import { navItems } from '../app/roles'
 import { cn } from '../lib/cn'
+import { NotificationBell } from './NotificationBell'
 import { PersonaSwitcher } from './PersonaSwitcher'
 import { Badge } from './ui/badge'
 
@@ -40,7 +41,10 @@ export function Layout() {
                 </NavLink>
               ))}
             </nav>
-            <PersonaSwitcher />
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 md:flex-none">
+              <NotificationBell key={persona.userId} />
+              <PersonaSwitcher />
+            </div>
           </div>
         </div>
         <div className="garland" aria-hidden="true" />

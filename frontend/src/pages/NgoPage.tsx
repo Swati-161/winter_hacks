@@ -1,18 +1,19 @@
-import { useState } from 'react'
 import { listAllocations, type Allocation, type AllocationStatus } from '../api'
 import { useApp } from '../app/AppContext'
-import { DeliverAction, OfferActions, PickupAction, type RunAction } from '../components/AllocationActions'
+import { DeliverAction, OfferActions, SelfPickupAction } from '../components/AllocationActions'
 import { ApiView } from '../components/ApiView'
 import { Countdown } from '../components/Countdown'
 import { Deadline } from '../components/Deadline'
+import { ErrorBar } from '../components/ErrorBar'
 import { FoodBadges } from '../components/FoodBadges'
 import { NgoProfile } from '../components/NgoProfile'
 import { CardList, Page } from '../components/Page'
 import { StatusBadge } from '../components/StatusBadge'
-import { Button } from '../components/ui/button'
 import { buttonClass } from '../components/ui/buttonClass'
 import { formatDateTime } from '../lib/format'
-import { errorMessage } from '../lib/useApi'
+import { directionsUrl } from '../lib/maps'
+import { useActionRunner, type RunAction } from '../lib/useActions'
+import { volunteerName } from '../lib/volunteers'
 
 /** The most the API returns in one page. */
 const LIMIT = 50
@@ -25,16 +26,12 @@ const groups: { title: string; statuses: AllocationStatus[]; empty: string }[] =
   { title: 'Done', statuses: ['delivered', 'rejected', 'timed_out', 'expired'], empty: 'Nothing finished yet.' },
 ]
 
-const directionsUrl = ({ lat, lng }: { lat: number; lng: number }) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
-
 function AllocationCard({ allocation, run }: { allocation: Allocation; run: RunAction }) {
   const { personas } = useApp()
   const { status, donation, volunteerId } = allocation
   const onTheWay = status === 'accepted' || status === 'picked_up'
   const open = status === 'matched' || onTheWay
-  // The API gives only the volunteer's id; the demo personas have the name.
-  const volunteer = personas.find((item) => volunteerId !== null && item.volunteerId === volunteerId)
+  const volunteer = volunteerId === null ? null : volunteerName(personas, volunteerId)
 
   return (
     <div className="grid gap-2">
@@ -69,9 +66,10 @@ function AllocationCard({ allocation, run }: { allocation: Allocation; run: RunA
       {onTheWay && (
         <>
           <p>
-            {volunteerId === null
-              ? 'No volunteer assigned. Please collect this yourself.'
-              : `Volunteer: ${volunteer?.displayName ?? volunteerId}`}
+            {/* The API doesn't tell NGOs whether the volunteer has accepted the task, only about pickup. */}
+            {volunteer
+              ? `Assigned to ${volunteer}: ${status === 'picked_up' ? 'picked up' : 'not picked up yet'}`
+              : 'No volunteer assigned. Please collect this yourself.'}
           </p>
           {status === 'accepted' && (
             <a
@@ -83,8 +81,8 @@ function AllocationCard({ allocation, run }: { allocation: Allocation; run: RunA
               Directions to pickup
             </a>
           )}
-          {status === 'accepted' && volunteerId === null && <PickupAction allocation={allocation} run={run} />}
-          <DeliverAction allocation={allocation} run={run} />
+          {status === 'accepted' && !volunteer && <SelfPickupAction allocation={allocation} run={run} />}
+          <DeliverAction allocation={allocation} volunteer={volunteer} run={run} />
         </>
       )}
 
@@ -101,40 +99,18 @@ function AllocationCard({ allocation, run }: { allocation: Allocation; run: RunA
 
 export function NgoPage() {
   const { config, persona } = useApp()
-  const [error, setError] = useState<string | null>(null)
+  const { error, clearError, runWith } = useActionRunner()
 
   return (
     <Page title="NGO inbox" intro="Food offered to your kitchen.">
       {persona.ngoId && <NgoProfile ngoId={persona.ngoId} />}
 
-      {/* Kept outside the cards: a failed action often moves its card to another group. */}
-      {error && (
-        <div
-          role="alert"
-          className="sticky top-20 z-5 mt-4 flex items-center justify-between gap-3 rounded-xl border border-maroon bg-rose-soft px-3 py-2"
-        >
-          <p className="min-w-0 break-words">{error}</p>
-          <Button variant="outline" onClick={() => setError(null)}>
-            Dismiss
-          </Button>
-        </div>
-      )}
+      <ErrorBar message={error} onDismiss={clearError} />
 
       <div className="mt-6">
         <ApiView load={load} pollSeconds={config.pollSeconds}>
           {({ items, nextCursor }, refresh) => {
-            const run: RunAction = async (action) => {
-              setError(null)
-              try {
-                await action()
-                return true
-              } catch (problem) {
-                setError(errorMessage(problem))
-                return false
-              } finally {
-                refresh()
-              }
-            }
+            const run = runWith(refresh)
             return (
               <div className="grid gap-6">
                 {groups.map((group) => {

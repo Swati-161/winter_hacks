@@ -12,8 +12,10 @@ import { StatusStepper } from '../components/StatusStepper'
 import { Card } from '../components/ui/card'
 import { isClosed, statusMessage } from '../lib/donationStatus'
 import { formatDateTime, humanize } from '../lib/format'
+import { volunteerName } from '../lib/volunteers'
 
 function AllocationCard({ allocation, donation }: { allocation: AllocationSummary; donation: Donation }) {
+  const { personas } = useApp()
   const rejection =
     allocation.status === 'rejected' ? donation.rejections.find((item) => item.ngoId === allocation.ngoId) : undefined
   return (
@@ -31,7 +33,9 @@ function AllocationCard({ allocation, donation }: { allocation: AllocationSummar
       {allocation.status === 'matched' && allocation.responseDeadline && (
         <p className="text-sm text-muted">Reply due by {formatDateTime(allocation.responseDeadline)}</p>
       )}
-      {allocation.volunteerId && <p className="text-sm text-muted">Volunteer assigned</p>}
+      {allocation.volunteerId && (
+        <p className="text-sm font-medium">Assigned to {volunteerName(personas, allocation.volunteerId)}</p>
+      )}
       {rejection && <p className="text-sm text-muted">Reason: {rejection.reason}</p>}
     </>
   )
