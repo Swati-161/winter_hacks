@@ -29,19 +29,36 @@ def _expire_or_timeout(donation: dict[str, Any], now) -> None:
 
     if deadline and now >= deadline and donation.get("status") not in {"delivered", "expired", "needs_review"}:
         for allocation in allocations:
-            if allocation["status"] in config.OPEN_ALLOCATION_STATUSES:
+            if allocation["status"] in {"matched", "accepted"}:
                 allocation["status"] = "expired"
+                allocation["taskStatus"] = "cancelled"
                 allocation["version"] = int(allocation.get("version") or 1) + 1
                 store.put_allocation(allocation)
                 release_allocation(allocation, restore_tried=False)
                 changed = True
+        refresh_donation_aggregates(donation["donationId"])
         donation = store.get_donation(donation["donationId"]) or donation
-        if donation.get("status") != "delivered":
-            donation["status"] = "expired"
-            donation["version"] = int(donation.get("version") or 1) + 1
-            store.put_donation(donation)
-            notify(donation.get("donorId"), "donation_expired", "The operational deadline passed for this donation.", None, donation["donationId"])
-            append_agent_event(donation["donationId"], "expire", "Donation reached the operational deadline.", tool_name="validate_donation", outcome="expired")
+        delivered = int(donation.get("deliveredPlates") or 0)
+        still_moving = any(
+            item["status"] == "picked_up"
+            for item in store.list_allocations()
+            if item["donationId"] == donation["donationId"]
+        )
+        if delivered > 0 or still_moving:
+            if changed:
+                notify(
+                    donation.get("donorId"),
+                    "donation_expired",
+                    "The operational deadline passed. Food already picked up can still be delivered.",
+                    None,
+                    donation["donationId"],
+                )
+            return
+        donation["status"] = "expired"
+        donation["version"] = int(donation.get("version") or 1) + 1
+        store.put_donation(donation)
+        notify(donation.get("donorId"), "donation_expired", "The operational deadline passed for this donation.", None, donation["donationId"])
+        append_agent_event(donation["donationId"], "expire", "Donation reached the operational deadline.", tool_name="validate_donation", outcome="expired")
         return
 
     for allocation in allocations:

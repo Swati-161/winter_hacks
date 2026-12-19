@@ -25,9 +25,11 @@ def refresh_donation_aggregates(donation_id: str) -> dict[str, Any] | None:
     donation["deliveredPlates"] = sum(int(item.get("deliveredPlates") or 0) for item in allocations if item["status"] == "delivered")
     donation["peopleFed"] = sum(int(item.get("peopleFed") or 0) for item in allocations if item["status"] == "delivered")
 
-    if donation.get("status") == "expired":
-        store.put_donation(donation)
-        return donation
+    if donation.get("status") == "expired" and int(donation.get("deliveredPlates") or 0) == 0:
+        allocations_now = [item for item in store.list_allocations() if item["donationId"] == donation_id]
+        if not any(item["status"] == "picked_up" for item in allocations_now):
+            store.put_donation(donation)
+            return donation
     if donation.get("safetyReviewStatus") == "needs_review":
         donation["status"] = "needs_review"
         store.put_donation(donation)
@@ -87,9 +89,10 @@ def _eligible(donation: dict[str, Any], ngo: dict[str, Any], remaining: int, now
         return None
     storage = donation.get("storageCondition")
     capabilities = ngo.get("storageCapabilities") or []
-    if capabilities and storage not in capabilities and not (
-        donation.get("category") == "packaged" and "refrigerated" in capabilities and storage == "packaged_refrigerated"
-    ):
+    packaged_ok = storage == "packaged_ambient" or (
+        storage == "packaged_refrigerated" and "refrigerated" in capabilities
+    )
+    if capabilities and storage not in capabilities and not packaged_ok:
         return None
 
     distance = haversine_km(donation["lat"], donation["lng"], ngo["lat"], ngo["lng"])

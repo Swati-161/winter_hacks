@@ -353,6 +353,31 @@ def set_store(store: Store) -> None:
     _STORE = store
 
 
+def reconcile_reservations(store: Store) -> None:
+    """Keep reserved plates aligned with open allocations after older deliveries."""
+    allocations = store.list_allocations()
+    open_statuses = {"matched", "accepted", "picked_up"}
+    for ngo in store.list_ngos():
+        expected = sum(
+            int(item["allocatedPlates"])
+            for item in allocations
+            if item["ngoId"] == ngo["ngoId"] and item["status"] in open_statuses
+        )
+        if int(ngo.get("reservedPlates") or 0) != expected:
+            ngo["reservedPlates"] = expected
+            store.put_ngo(ngo)
+    volunteer_open = {"accepted", "picked_up"}
+    for volunteer in store.list_volunteers():
+        expected = sum(
+            int(item["allocatedPlates"])
+            for item in allocations
+            if item.get("volunteerId") == volunteer["volunteerId"] and item["status"] in volunteer_open
+        )
+        if int(volunteer.get("reservedPlates") or 0) != expected:
+            volunteer["reservedPlates"] = expected
+            store.put_volunteer(volunteer)
+
+
 def seed_if_needed(store: Store) -> None:
     if store.is_empty():
         for user in seed_data.users():
@@ -370,3 +395,4 @@ def seed_if_needed(store: Store) -> None:
     if store.volunteers_empty():
         for volunteer in seed_data.volunteers():
             store.put_volunteer(volunteer)
+    reconcile_reservations(store)

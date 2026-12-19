@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { acceptAllocation, deliverAllocation, rejectAllocation, type Allocation } from '../api'
+import { acceptAllocation, deliverAllocation, pickupAllocation, rejectAllocation, type Allocation } from '../api'
 import { formatDuration } from '../lib/format'
 import { useIdempotencyKey } from '../lib/useIdempotencyKey'
 import { useServerNow } from '../lib/useServerNow'
@@ -89,6 +89,19 @@ export function OfferActions({ allocation, run }: { allocation: Allocation; run:
         </div>
       )}
     </div>
+  )
+}
+
+export function PickupAction({ allocation, run }: { allocation: Allocation; run: RunAction }) {
+  const { passed } = useDeadlinePassed(allocation)
+  const { busy, start } = useAction(run)
+  const key = useIdempotencyKey()
+  const disabled = busy || passed
+
+  return (
+    <Button disabled={disabled} onClick={() => void start(() => pickupAllocation(allocation.allocationId, key('pickup', null)))}>
+      Confirm pickup
+    </Button>
   )
 }
 

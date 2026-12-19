@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { listAllocations, type Allocation, type AllocationStatus } from '../api'
 import { useApp } from '../app/AppContext'
-import { DeliverAction, OfferActions, type RunAction } from '../components/AllocationActions'
+import { DeliverAction, OfferActions, PickupAction, type RunAction } from '../components/AllocationActions'
 import { ApiView } from '../components/ApiView'
 import { Countdown } from '../components/Countdown'
 import { Deadline } from '../components/Deadline'
@@ -83,6 +83,7 @@ function AllocationCard({ allocation, run }: { allocation: Allocation; run: RunA
               Directions to pickup
             </a>
           )}
+          {status === 'accepted' && volunteerId === null && <PickupAction allocation={allocation} run={run} />}
           <DeliverAction allocation={allocation} run={run} />
         </>
       )}

@@ -23,10 +23,28 @@ def parse_iso(value: str | None) -> datetime | None:
     text = value.strip()
     if text.endswith("Z"):
         text = text[:-1] + "+00:00"
-    parsed = datetime.fromisoformat(text)
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+        return None
     return parsed.astimezone(timezone.utc)
+
+
+def require_aware_iso(value: str | None, field: str):
+    from errors import validation
+
+    if not value:
+        return None
+    parsed = parse_iso(value)
+    if parsed is None:
+        raise validation(
+            f"{field} must be an ISO 8601 timestamp with a timezone",
+            field,
+            "invalid timestamp",
+        )
+    return parsed
 
 
 def add_minutes(value: datetime, minutes: float) -> datetime:

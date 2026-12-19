@@ -184,11 +184,12 @@ def allocation_after_logistics(allocation_id: str, action: str) -> dict[str, Any
     )
     ngo_user = user_for_ngo(allocation["ngoId"])
     if action == "pickup":
-        notify(donation["donorId"], "pickup_deadline", "A volunteer picked up the donation.", allocation_id, donation["donationId"])
+        picked_by = "A volunteer" if allocation.get("volunteerId") else "The NGO"
+        notify(donation["donorId"], "pickup_deadline", f"{picked_by} picked up the donation.", allocation_id, donation["donationId"])
         notify(
             ngo_user["userId"] if ngo_user else None,
             "pickup_deadline",
-            "Volunteer confirmed pickup. Prepare to receive the delivery.",
+            "Pickup confirmed. Prepare to receive the delivery.",
             allocation_id,
             donation["donationId"],
         )
@@ -212,7 +213,7 @@ def deliver_allocation(user: dict[str, Any], allocation_id: str, body: dict[str,
         raise ApiError(409, "CONFLICT", "Delivery metrics were already recorded.")
     if allocation.get("volunteerId") and allocation["status"] != "picked_up":
         raise ApiError(409, "CONFLICT", "NGO delivery confirmation requires volunteer pickup first.")
-    if not allocation.get("volunteerId") and allocation["status"] != "accepted":
+    if not allocation.get("volunteerId") and allocation["status"] not in {"accepted", "picked_up"}:
         raise ApiError(409, "CONFLICT", "This allocation is not ready for delivery confirmation.")
 
     now = utcnow()

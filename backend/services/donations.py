@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import config
@@ -13,7 +14,7 @@ from services.matching import match_donation
 from services.safety import compute_safe_until, is_past_deadline, review_reasons
 from services.serialize import donation_view
 from store import get_store
-from timeutil import isoformat, parse_iso, utcnow
+from timeutil import isoformat, require_aware_iso, utcnow
 
 
 def _require_number(body: dict[str, Any], field: str) -> float:
@@ -62,6 +63,11 @@ def create_donation(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, di
         raise validation("addressText is required", "addressText", "required")
 
     now = utcnow()
+    cooked_at = require_aware_iso(body.get("cookedAt"), "cookedAt") if body.get("cookedAt") else None
+    if body.get("expiryDate"):
+        require_aware_iso(body.get("expiryDate"), "expiryDate")
+    if cooked_at and cooked_at > now + timedelta(minutes=2):
+        raise validation("cookedAt cannot be in the future", "cookedAt", "must not be in the future")
     reasons = review_reasons(body)
     safe_until = None if reasons else compute_safe_until(body)
     if not reasons and is_past_deadline(safe_until, now):

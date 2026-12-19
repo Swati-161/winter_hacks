@@ -143,7 +143,10 @@ def task_view(allocation: dict[str, Any]) -> dict[str, Any]:
 
 
 def list_tasks(user: dict[str, Any]) -> dict[str, Any]:
+    from services.lifecycle import apply_lazy_checks
+
     volunteer_id = _require_volunteer(user)
+    apply_lazy_checks()
     items = []
     for allocation in get_store().list_allocations():
         if allocation.get("volunteerId") != volunteer_id:
@@ -209,8 +212,14 @@ def release_volunteer(allocation: dict[str, Any]) -> None:
 
 
 def accept_task(user: dict[str, Any], allocation_id: str) -> dict[str, Any]:
+    from services.lifecycle import apply_lazy_checks
+
     volunteer_id = _require_volunteer(user)
     store = get_store()
+    allocation = store.get_allocation(allocation_id)
+    if allocation is None or allocation.get("volunteerId") != volunteer_id:
+        raise ApiError(404, "NOT_FOUND", "Allocation not found.")
+    apply_lazy_checks(allocation["donationId"])
     allocation = store.get_allocation(allocation_id)
     if allocation is None or allocation.get("volunteerId") != volunteer_id:
         raise ApiError(404, "NOT_FOUND", "Allocation not found.")
@@ -226,17 +235,36 @@ def accept_task(user: dict[str, Any], allocation_id: str) -> dict[str, Any]:
 
 def pickup_allocation(user: dict[str, Any], allocation_id: str) -> dict[str, Any]:
     from services.allocations import allocation_after_logistics
+    from services.lifecycle import apply_lazy_checks
     from services.safety import is_past_deadline
 
-    volunteer_id = _require_volunteer(user)
     store = get_store()
     allocation = store.get_allocation(allocation_id)
-    if allocation is None or allocation.get("volunteerId") != volunteer_id:
+    if allocation is None:
         raise ApiError(404, "NOT_FOUND", "Allocation not found.")
-    if is_past_deadline(allocation.get("safeUntil")):
-        raise ApiError(422, "DEADLINE_PASSED", "The operational redistribution deadline has passed.")
-    if allocation.get("status") != "accepted" or allocation.get("taskStatus") != "accepted":
-        raise ApiError(409, "CONFLICT", "Pickup requires an accepted volunteer task.")
+    apply_lazy_checks(allocation["donationId"])
+    allocation = store.get_allocation(allocation_id)
+    if allocation is None:
+        raise ApiError(404, "NOT_FOUND", "Allocation not found.")
+
+    ngo_self_pickup = (
+        user.get("role") == "ngo"
+        and user.get("ngoId") == allocation.get("ngoId")
+        and not allocation.get("volunteerId")
+    )
+    if ngo_self_pickup:
+        if is_past_deadline(allocation.get("safeUntil")):
+            raise ApiError(422, "DEADLINE_PASSED", "The operational redistribution deadline has passed.")
+        if allocation.get("status") != "accepted":
+            raise ApiError(409, "CONFLICT", "Pickup requires an accepted allocation.")
+    else:
+        volunteer_id = _require_volunteer(user)
+        if allocation.get("volunteerId") != volunteer_id:
+            raise ApiError(404, "NOT_FOUND", "Allocation not found.")
+        if is_past_deadline(allocation.get("safeUntil")):
+            raise ApiError(422, "DEADLINE_PASSED", "The operational redistribution deadline has passed.")
+        if allocation.get("status") != "accepted" or allocation.get("taskStatus") != "accepted":
+            raise ApiError(409, "CONFLICT", "Pickup requires an accepted volunteer task.")
     now = utcnow()
     allocation["status"] = "picked_up"
     allocation["taskStatus"] = "picked_up"
