@@ -1,4 +1,4 @@
-# FeastForward 🍲
+# FeastForward
 
 **Rescuing surplus festive food before it goes to waste.**
 FeastForward connects wedding venues, banquets, caterers and festive events with nearby NGOs and volunteers. It splits surplus food across NGOs that can collect it in time, re-offers anything that's turned down, and tracks every share until the NGO confirms how many people were fed.
