@@ -2,93 +2,87 @@ import { useEffect, useRef, useState } from 'react'
 import { getMyVolunteer } from '../api'
 import { updateMyVolunteer } from '../lib/volunteers'
 import { errorMessage } from '../lib/useApi'
-import { buttonClass } from './ui/buttonClass'
-import { Card } from './ui/card'
 
 const MIN_INTERVAL_MS = 10_000
 
-/** Lets a volunteer send their device location so the donor and NGO can follow the delivery. */
+/**
+ * Sends the volunteer's device location while the volunteer page is open,
+ * so the donor and NGO can follow the delivery on their map.
+ * The browser asks for location permission if it has not been decided yet.
+ */
 export function LocationSharing() {
-  const [sharing, setSharing] = useState(false)
-  const [message, setMessage] = useState('Share your location so the donor and NGO can follow this delivery on their map.')
-  const watchId = useRef<number | null>(null)
+  const [message, setMessage] = useState(
+    typeof navigator !== 'undefined' && 'geolocation' in navigator
+      ? 'Getting your location so the donor and NGO can follow this delivery on their map…'
+      : 'This browser cannot provide a location.',
+  )
   const lastSent = useRef(0)
   const version = useRef<number | null>(null)
   const sending = useRef(false)
 
-  useEffect(
-    () => () => {
-      if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current)
-    },
-    [],
-  )
+  useEffect(() => {
+    if (!('geolocation' in navigator)) return
 
-  const stop = () => {
-    if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current)
-    watchId.current = null
-    setSharing(false)
-    setMessage('Location sharing is off. The map keeps the last location you shared.')
-  }
+    let active = true
+    let watchId: number | null = null
 
-  const start = async () => {
-    if (!('geolocation' in navigator)) {
-      setMessage('This browser cannot share a location.')
-      return
+    const begin = async () => {
+      try {
+        version.current = (await getMyVolunteer()).version
+      } catch (problem) {
+        if (active) setMessage(errorMessage(problem))
+        return
+      }
+      if (!active) return
+
+      watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          const now = Date.now()
+          if (!active || sending.current || now - lastSent.current < MIN_INTERVAL_MS) return
+          sending.current = true
+          lastSent.current = now
+          void updateMyVolunteer(
+            { lat: position.coords.latitude, lng: position.coords.longitude },
+            version.current ?? 1,
+          )
+            .then((volunteer) => {
+              version.current = volunteer.version
+              if (active) {
+                setMessage(
+                  `Your location was updated at ${new Date().toLocaleTimeString()}. The donor and NGO maps follow it while this page is open.`,
+                )
+              }
+            })
+            .catch((problem: unknown) => {
+              if (active) setMessage(errorMessage(problem))
+            })
+            .finally(() => {
+              sending.current = false
+            })
+        },
+        (error) => {
+          if (!active) return
+          setMessage(
+            error.code === error.PERMISSION_DENIED
+              ? 'Location access is blocked for this site, so the donor and NGO maps show your last saved location.'
+              : 'Your device location could not be read, so the donor and NGO maps show your last saved location.',
+          )
+        },
+        { enableHighAccuracy: false, maximumAge: 10000, timeout: 30000 },
+      )
     }
-    try {
-      version.current = (await getMyVolunteer()).version
-    } catch (problem) {
-      setMessage(errorMessage(problem))
-      return
+
+    void begin()
+
+    return () => {
+      active = false
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId)
     }
-    setSharing(true)
-    setMessage('Waiting for your device location…')
-    watchId.current = navigator.geolocation.watchPosition(
-      (position) => {
-        const now = Date.now()
-        if (sending.current || now - lastSent.current < MIN_INTERVAL_MS) return
-        sending.current = true
-        lastSent.current = now
-        void updateMyVolunteer(
-          { lat: position.coords.latitude, lng: position.coords.longitude },
-          version.current ?? 1,
-        )
-          .then((volunteer) => {
-            version.current = volunteer.version
-            setMessage(`Location shared at ${new Date().toLocaleTimeString()}. The donor and NGO maps update from this.`)
-          })
-          .catch((problem: unknown) => setMessage(errorMessage(problem)))
-          .finally(() => {
-            sending.current = false
-          })
-      },
-      (error) => {
-        stop()
-        setMessage(
-          error.code === error.PERMISSION_DENIED
-            ? 'Location permission was not granted, so your location is not being shared.'
-            : 'Your device location could not be read, so your location is not being shared. Try again where location is available.',
-        )
-      },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
-    )
-  }
+  }, [])
 
   return (
-    <Card className="mt-4 grid gap-3">
-      <div>
-        <h2 className="text-xl font-bold">Live location</h2>
-        <p className="text-sm text-muted" aria-live="polite">
-          {message}
-        </p>
-      </div>
-      <button
-        type="button"
-        className={buttonClass(sharing ? 'outline' : 'primary', 'justify-self-start')}
-        onClick={() => (sharing ? stop() : void start())}
-      >
-        {sharing ? 'Stop sharing location' : 'Share my live location'}
-      </button>
-    </Card>
+    <p className="mt-4 text-sm text-muted" aria-live="polite">
+      {message}
+    </p>
   )
 }

@@ -52,7 +52,7 @@ function TrackingView({ route, title, plates }: { route: Route; title: string; p
         <p className="text-sm text-muted">
           {volunteer.updatedAt
             ? `Volunteer location updated ${formatDateTime(volunteer.updatedAt)}.`
-            : 'Showing the volunteer’s saved location. It updates when the volunteer shares their location.'}
+            : 'Showing the volunteer’s saved location. It updates while the volunteer has their pickup page open and location access is allowed.'}
         </p>
       ) : (
         <p className="text-sm text-muted">The volunteer’s location is not available yet.</p>
