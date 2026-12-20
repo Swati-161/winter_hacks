@@ -7,8 +7,16 @@ import { Card } from './ui/card'
 
 /** The API scopes data by role, so offer to switch persona instead of showing a 403. */
 export function RoleGate({ role, alsoAllow = [], children }: { role: Role; alsoAllow?: Role[]; children: ReactNode }) {
-  const { persona, personas, setPersona, session } = useApp()
+  const { persona, personas, setPersona, session, entryMode } = useApp()
   if (persona.role === role || alsoAllow.includes(persona.role)) return children
+  if (!session && entryMode === 'demo' && role === 'admin') {
+    return (
+      <Card>
+        <h1 className="text-2xl font-bold">Admin view</h1>
+        <p className="mt-1">The admin view is opened from the start page.</p>
+      </Card>
+    )
+  }
   if (session) {
     return (
       <Card>
@@ -18,7 +26,7 @@ export function RoleGate({ role, alsoAllow = [], children }: { role: Role; alsoA
     )
   }
 
-  const suggestion = personas.find((item) => item.role === role)
+  const suggestion = personas.find((item) => item.role === role && !(entryMode === 'demo' && item.role === 'admin'))
   return (
     <Card>
       <h1 className="text-2xl font-bold">{roleLabels[role]} view</h1>

@@ -94,6 +94,8 @@ def patch_me(user: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
         updates["lat"] = number(body["lat"], "lat", -90, 90)
     if "lng" in body:
         updates["lng"] = number(body["lng"], "lng", -180, 180)
+    if "lat" in body or "lng" in body:
+        updates["locationUpdatedAt"] = isoformat(utcnow())
     if "available" in body:
         updates["available"] = boolean(body["available"], "available")
     if "vehicleCapacityPlates" in body:

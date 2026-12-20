@@ -68,6 +68,7 @@ def get_command_centre(user: dict[str, Any]) -> dict[str, Any]:
         ngos.append(
             {
                 "ngoId": ngo["ngoId"],
+                "ngoName": ngo.get("name") or ngo["ngoId"],
                 "lat": ngo["lat"],
                 "lng": ngo["lng"],
                 "needLevel": ngo["needLevel"],
@@ -78,6 +79,7 @@ def get_command_centre(user: dict[str, Any]) -> dict[str, Any]:
     volunteers = [
         {
             "volunteerId": volunteer["volunteerId"],
+            "volunteerName": volunteer.get("name") or volunteer["volunteerId"],
             "lat": volunteer["lat"],
             "lng": volunteer["lng"],
             "available": bool(volunteer.get("available", True)),

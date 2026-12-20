@@ -30,6 +30,9 @@ def _visible(user: dict[str, Any], allocation: dict[str, Any]) -> bool:
         return bool(allocation.get("volunteerId")) and allocation.get("volunteerId") == user.get("volunteerId")
     if user["role"] == "ngo":
         return allocation.get("ngoId") == user.get("ngoId")
+    if user["role"] == "donor":
+        donation = get_store().get_donation(allocation["donationId"])
+        return donation is not None and donation.get("donorId") == user.get("userId")
     return False
 
 
@@ -97,8 +100,8 @@ def road_route(
 
 
 def get_route(user: dict[str, Any], route_id: str) -> dict[str, Any]:
-    if user["role"] not in {"volunteer", "ngo", "admin"}:
-        raise ApiError(403, "FORBIDDEN", "Only volunteers, involved NGOs, and admins can view routes.")
+    if user["role"] not in {"donor", "volunteer", "ngo", "admin"}:
+        raise ApiError(403, "FORBIDDEN", "Only the donor, the assigned volunteer, involved NGOs, and admins can view routes.")
     allocation = _find_allocation(route_id)
     if allocation is None or not _visible(user, allocation):
         raise ApiError(404, "NOT_FOUND", "Route not found.")
@@ -144,6 +147,17 @@ def get_route(user: dict[str, Any], route_id: str) -> dict[str, Any]:
     return {
         "routeId": task_id,
         "volunteerId": volunteer_id,
+        "volunteerName": (volunteer.get("name") or volunteer_id) if volunteer is not None else None,
+        "volunteerLocation": (
+            {
+                "lat": float(volunteer["lat"]),
+                "lng": float(volunteer["lng"]),
+                "updatedAt": volunteer.get("locationUpdatedAt"),
+            }
+            if volunteer_point is not None and volunteer is not None
+            else None
+        ),
+        "allocationStatus": allocation.get("status"),
         "etaMinutes": eta_minutes,
         "stops": [
             {

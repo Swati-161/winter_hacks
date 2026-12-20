@@ -16,13 +16,28 @@ import {
 } from '../api'
 import { ProfileSkeleton } from '../components/Skeleton'
 import { Button } from '../components/ui/button'
-import { loadPersonaId, savePersonaId } from '../lib/storage'
+import { loadEntryMode, loadPersonaId, saveEntryMode, savePersonaId, type EntryMode } from '../lib/storage'
 import { AppContext } from './AppContext'
 
 type Boot =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; config: AppConfig; personas: Persona[]; persona: Persona; session: CognitoSession | null; needsRole: boolean }
+  | {
+      status: 'ready'
+      config: AppConfig
+      personas: Persona[]
+      persona: Persona
+      session: CognitoSession | null
+      needsRole: boolean
+      entryMode: EntryMode | null
+    }
+
+function personaForMode(personas: Persona[], mode: EntryMode | null): Persona | undefined {
+  if (mode === 'admin') return personas.find((item) => item.role === 'admin')
+  const savedId = loadPersonaId()
+  const saved = personas.find((item) => item.userId === savedId && item.role !== 'admin')
+  return saved ?? personas.find((item) => item.role === 'donor') ?? personas.find((item) => item.role !== 'admin') ?? personas[0]
+}
 
 async function currentSession(): Promise<CognitoSession | null> {
   if (USE_MOCKS) return null
@@ -54,7 +69,7 @@ async function boot(): Promise<Boot> {
           ngoId: me.ngoId,
           volunteerId: me.volunteerId,
         }
-        return { status: 'ready', config, personas: [persona], persona, session, needsRole: false }
+        return { status: 'ready', config, personas: [persona], persona, session, needsRole: false, entryMode: null }
       } catch {
         // Signed in, but no role yet: the registration page shows the next step.
         const persona: Persona = {
@@ -64,18 +79,15 @@ async function boot(): Promise<Boot> {
           ngoId: null,
           volunteerId: null,
         }
-        return { status: 'ready', config, personas: [], persona, session, needsRole: true }
+        return { status: 'ready', config, personas: [], persona, session, needsRole: true, entryMode: null }
       }
     }
 
     const [config, { items: personas }] = await Promise.all([getConfig(), getDemoPersonas()])
-    const savedId = loadPersonaId()
-    const persona =
-      personas.find((item) => item.userId === savedId) ??
-      personas.find((item) => item.role === 'donor') ??
-      personas[0]
+    const entryMode = loadEntryMode()
+    const persona = personaForMode(personas, entryMode)
     if (!persona) return { status: 'error', message: 'The API returned no demo personas.' }
-    return { status: 'ready', config, personas, persona, session: null, needsRole: false }
+    return { status: 'ready', config, personas, persona, session: null, needsRole: false, entryMode }
   } catch (error) {
     return { status: 'error', message: error instanceof Error ? error.message : 'Something went wrong.' }
   }
@@ -112,12 +124,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     saveSession(null)
     setActiveToken(null)
+    saveEntryMode(null)
     reload()
   }, [reload])
 
+  const chooseMode = useCallback((mode: EntryMode | null) => {
+    saveEntryMode(mode)
+    setState((previous) => {
+      if (previous.status !== 'ready' || previous.session) return previous
+      const persona = personaForMode(previous.personas, mode) ?? previous.persona
+      setActivePersona(persona)
+      return { ...previous, entryMode: mode, persona }
+    })
+  }, [])
+
+  const enterDemo = useCallback(() => chooseMode('demo'), [chooseMode])
+  const enterAdmin = useCallback(() => chooseMode('admin'), [chooseMode])
+  const exitToEntry = useCallback(() => chooseMode(null), [chooseMode])
+
   const value = useMemo(
-    () => (state.status === 'ready' ? { ...state, setPersona, reload, signOut } : null),
-    [state, setPersona, reload, signOut],
+    () =>
+      state.status === 'ready'
+        ? { ...state, setPersona, reload, signOut, enterDemo, enterAdmin, exitToEntry }
+        : null,
+    [state, setPersona, reload, signOut, enterDemo, enterAdmin, exitToEntry],
   )
 
   if (value) return <AppContext value={value}>{children}</AppContext>

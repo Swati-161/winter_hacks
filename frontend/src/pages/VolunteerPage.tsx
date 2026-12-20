@@ -8,6 +8,7 @@ import { StatusBadge } from '../components/StatusBadge'
 import { Arrow } from '../components/ui/arrow'
 import { Button } from '../components/ui/button'
 import { buttonClass } from '../components/ui/buttonClass'
+import { LocationSharing } from '../components/LocationSharing'
 import { RouteMap } from '../components/RouteMap'
 import { VolunteerProfile } from '../components/VolunteerProfile'
 import { directionsUrl } from '../lib/maps'
@@ -103,6 +104,7 @@ export function VolunteerPage() {
   return (
     <Page eyebrow="Volunteer" title="My pickups" intro="Collect food from donors and take it to NGOs.">
       <VolunteerProfile />
+      <LocationSharing />
       <div className="mt-10">
         <ApiView load={load} skeleton={<ListSkeleton />} pollSeconds={config.pollSeconds}>
           {({ tasks, serverTime }, refresh) => {

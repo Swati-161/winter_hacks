@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { AppConfig, CognitoSession, Persona } from '../api'
+import type { EntryMode } from '../lib/storage'
 
 export interface AppContextValue {
   config: AppConfig
@@ -13,6 +14,12 @@ export interface AppContextValue {
   /** Load the account again, for example after a role was assigned. */
   reload: () => void
   signOut: () => void
+  /** Chosen on the entry page. Null until the visitor picks demo mode or the admin view. */
+  entryMode: EntryMode | null
+  enterDemo: () => void
+  enterAdmin: () => void
+  /** Return to the entry page and leave demo mode or the admin view. */
+  exitToEntry: () => void
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)

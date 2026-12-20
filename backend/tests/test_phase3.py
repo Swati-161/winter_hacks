@@ -98,10 +98,12 @@ class Phase3Tests(unittest.TestCase):
         self.assertEqual(len(payload["ngos"]), 8)
         self.assertEqual(
             set(payload["ngos"][0]),
-            {"ngoId", "lat", "lng", "needLevel", "availableCapacityPlates"},
+            {"ngoId", "ngoName", "lat", "lng", "needLevel", "availableCapacityPlates"},
         )
+        self.assertTrue(payload["ngos"][0]["ngoName"])
         self.assertEqual(len(payload["volunteers"]), 4)
-        self.assertEqual(set(payload["volunteers"][0]), {"volunteerId", "lat", "lng", "available"})
+        self.assertEqual(set(payload["volunteers"][0]), {"volunteerId", "volunteerName", "lat", "lng", "available"})
+        self.assertTrue(payload["volunteers"][0]["volunteerName"])
         allocation = next(item for item in payload["allocations"] if item["donationId"] == donation["donationId"])
         self.assertEqual(
             set(allocation),
@@ -153,8 +155,15 @@ class Phase3Tests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(ngo_route["routeId"], route["routeId"])
 
-        status, denied = call("GET", f"/routes/{allocation['allocationId']}", DONOR)
-        self.assertEqual(status, 403)
+        status, donor_route = call("GET", f"/routes/{allocation['allocationId']}", DONOR)
+        self.assertEqual(status, 200)
+        self.assertEqual(donor_route["routeId"], route["routeId"])
+        self.assertIn("volunteerLocation", donor_route)
+
+        other_donor = {**DONOR, "X-FeastForward-User-Id": "demo-donor-2"}
+        status, hidden = call("GET", f"/routes/{allocation['allocationId']}", other_donor)
+        self.assertEqual(status, 404)
+        self.assertEqual(hidden["code"], "NOT_FOUND")
 
         status, missing = call("GET", "/routes/alc_missing", ADMIN)
         self.assertEqual(status, 404)

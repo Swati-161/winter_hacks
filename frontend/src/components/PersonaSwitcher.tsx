@@ -4,7 +4,7 @@ import { useApp } from '../app/AppContext'
 import { useToast } from '../app/ToastContext'
 import { homeByRole, roleLabels } from '../app/roles'
 
-const roles: Role[] = ['donor', 'ngo', 'volunteer', 'admin']
+const roles: Role[] = ['donor', 'ngo', 'volunteer']
 
 export function PersonaSwitcher() {
   const { personas, persona, setPersona } = useApp()
@@ -25,7 +25,7 @@ export function PersonaSwitcher() {
       className="min-h-11 w-full min-w-0 max-w-60 cursor-pointer truncate rounded-full border border-control bg-transparent pr-10 pl-4 text-base font-medium text-ink"
     >
       {roles.map((role) => {
-        const options = personas.filter((item) => item.role === role)
+        const options = personas.filter((item) => item.role === role && item.role !== 'admin')
         return options.length === 0 ? null : (
           <optgroup key={role} label={roleLabels[role]}>
             {options.map((item) => (

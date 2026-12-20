@@ -152,6 +152,9 @@ export interface RouteStop {
 export interface Route {
   routeId: string
   volunteerId: string | null
+  volunteerName?: string | null
+  volunteerLocation?: { lat: number; lng: number; updatedAt: string | null } | null
+  allocationStatus?: string
   etaMinutes: number
   stops: RouteStop[]
   geometry: { type: 'LineString'; coordinates: [number, number][] }
@@ -164,8 +167,8 @@ export const getRoute = (routeId: string) => request<Route>({ method: 'GET', pat
 export interface CommandCentre {
   serverTime: string
   donations: { donationId: string; lat: number; lng: number; status: string; plates: number; safeUntil: string | null }[]
-  ngos: { ngoId: string; lat: number; lng: number; needLevel: number; availableCapacityPlates: number }[]
-  volunteers: { volunteerId: string; lat: number; lng: number; available: boolean }[]
+  ngos: { ngoId: string; ngoName?: string; lat: number; lng: number; needLevel: number; availableCapacityPlates: number }[]
+  volunteers: { volunteerId: string; volunteerName?: string; lat: number; lng: number; available: boolean }[]
   allocations: {
     allocationId: string
     donationId: string

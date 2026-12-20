@@ -11,6 +11,7 @@ import { CardList } from '../components/Page'
 import { DetailSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
 import { StatusStepper } from '../components/StatusStepper'
+import { VolunteerTracking } from '../components/VolunteerTracking'
 import { Card } from '../components/ui/card'
 import { Eyebrow } from '../components/ui/eyebrow'
 import { beforeDeadline, isClosed, statusMessage } from '../lib/donationStatus'
@@ -38,6 +39,15 @@ function AllocationCard({ allocation, donation }: { allocation: AllocationSummar
       )}
       {allocation.volunteerId && (
         <p className="text-sm font-medium">Assigned to {volunteerName(personas, allocation.volunteerId)}</p>
+      )}
+      {allocation.volunteerId && (allocation.status === 'accepted' || allocation.status === 'picked_up') && (
+        <div className="mt-3" data-tracking>
+          <VolunteerTracking
+            allocationId={allocation.allocationId}
+            title={`Delivery to ${allocation.ngoName}`}
+            plates={allocation.allocatedPlates}
+          />
+        </div>
       )}
       {rejection && <p className="text-sm text-muted">Reason: {rejection.reason}</p>}
     </>

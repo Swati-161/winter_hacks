@@ -12,6 +12,7 @@ import { RouteMap } from '../components/RouteMap'
 import { CardList, Page } from '../components/Page'
 import { ListSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
+import { VolunteerTracking } from '../components/VolunteerTracking'
 import { Arrow } from '../components/ui/arrow'
 import { buttonClass } from '../components/ui/buttonClass'
 import { formatDateTime } from '../lib/format'
@@ -121,12 +122,22 @@ function AllocationCard({
             </a>
           )}
           {status === 'accepted' && !volunteer && <SelfPickupAction allocation={allocation} run={run} />}
-          <details>
-            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Show route</summary>
-            <div className="mt-2">
-              <RouteMap routeId={allocation.allocationId} />
+          {volunteerId ? (
+            <div data-tracking>
+              <VolunteerTracking
+                allocationId={allocation.allocationId}
+                title={`Delivery from ${donation.donorName}`}
+                plates={allocation.allocatedPlates}
+              />
             </div>
-          </details>
+          ) : (
+            <details>
+              <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Show route</summary>
+              <div className="mt-2">
+                <RouteMap routeId={allocation.allocationId} />
+              </div>
+            </details>
+          )}
           <DeliverAction allocation={allocation} volunteer={volunteer} run={run} />
         </>
       )}

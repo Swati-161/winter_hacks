@@ -29,8 +29,11 @@ const rowClass = 'flex min-h-11 items-center justify-between gap-3 py-1'
 
 export function CommandCentrePage() {
   const { config, personas } = useApp()
-  // The command centre sends only ids; the demo personas have the names.
-  const ngoName = (ngoId: string) => personas.find((item) => item.ngoId === ngoId)?.displayName ?? ngoId
+  const ngoName = (ngoId: string) =>
+    personas.find((item) => item.ngoId === ngoId)?.displayName ?? ngoId
+  const ngoLabel = (item: { ngoId: string; ngoName?: string }) => item.ngoName || ngoName(item.ngoId)
+  const volunteerLabel = (item: { volunteerId: string; volunteerName?: string }) =>
+    item.volunteerName || volunteerName(personas, item.volunteerId)
 
   return (
     <Page eyebrow="Admin" title="Rescue Command Centre" intro="Donations, NGOs, volunteers and deadline alerts across the city. Locations are synthetic demo data.">
@@ -41,6 +44,8 @@ export function CommandCentrePage() {
         {(data) => {
           const open = data.donations.filter((item) => !isClosed(item.status) && item.status !== 'needs_review')
           const others = data.donations.filter((item) => !open.includes(item))
+          const ngoNames = new Map(data.ngos.map((item) => [item.ngoId, ngoLabel(item)]))
+          const volunteerNames = new Map(data.volunteers.map((item) => [item.volunteerId, volunteerLabel(item)]))
           return (
             <div className="grid grid-cols-1 gap-4">
               <Card className="grid gap-3">
@@ -48,10 +53,10 @@ export function CommandCentrePage() {
                   label="Map of donations, NGOs and volunteers"
                   markers={[
                     ...open.map((item) => ({ point: item, label: `${item.plates} plates`, kind: 'open' as const })),
-                    ...data.ngos.map((item) => ({ point: item, label: ngoName(item.ngoId), kind: 'ngo' as const })),
+                    ...data.ngos.map((item) => ({ point: item, label: ngoLabel(item), kind: 'ngo' as const })),
                     ...data.volunteers.map((item) => ({
                       point: item,
-                      label: volunteerName(personas, item.volunteerId),
+                      label: volunteerLabel(item),
                       kind: 'volunteer' as const,
                       quiet: true,
                     })),
@@ -111,7 +116,7 @@ export function CommandCentrePage() {
                 <ListCard title={`NGOs (${data.ngos.length})`}>
                   {data.ngos.map((item) => (
                     <li key={item.ngoId} className={rowClass}>
-                      <span className="min-w-0 break-words">{ngoName(item.ngoId)}</span>
+                      <span className="min-w-0 break-words">{ngoLabel(item)}</span>
                       <span className="shrink-0 text-muted">{item.availableCapacityPlates} plates free</span>
                     </li>
                   ))}
@@ -119,7 +124,7 @@ export function CommandCentrePage() {
                 <ListCard title={`Volunteers (${data.volunteers.length})`}>
                   {data.volunteers.map((item) => (
                     <li key={item.volunteerId} className={rowClass}>
-                      <span className="min-w-0 break-words">{volunteerName(personas, item.volunteerId)}</span>
+                      <span className="min-w-0 break-words">{volunteerLabel(item)}</span>
                       <Badge tone={item.available ? 'green' : 'neutral'}>{item.available ? 'Available' : 'Not available'}</Badge>
                     </li>
                   ))}
@@ -141,9 +146,13 @@ export function CommandCentrePage() {
                     <tbody>
                       {data.allocations.map((item) => (
                         <tr key={item.allocationId} className="border-t border-line">
-                          <td className="py-2 pr-4">{ngoName(item.ngoId)}</td>
+                          <td className="py-2 pr-4">{ngoNames.get(item.ngoId) ?? ngoName(item.ngoId)}</td>
                           <td className="py-2 pr-4 tabular-nums">{item.allocatedPlates}</td>
-                          <td className="py-2 pr-4">{item.volunteerId ? volunteerName(personas, item.volunteerId) : 'None'}</td>
+                          <td className="py-2 pr-4">
+                            {item.volunteerId
+                              ? volunteerNames.get(item.volunteerId) ?? volunteerName(personas, item.volunteerId)
+                              : 'None'}
+                          </td>
                           <td className="py-2 whitespace-nowrap"><StatusBadge status={item.status} /></td>
                         </tr>
                       ))}

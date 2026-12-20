@@ -49,7 +49,7 @@ export function CardList<T>({
   return (
     <ul className="grid gap-4 md:grid-cols-2">
       {items.map((item) => (
-        <li key={itemKey(item)}>
+        <li key={itemKey(item)} className="has-[[data-tracking]]:md:col-span-2">
           <Card className={cn('h-full', cardClassName)}>{children(item)}</Card>
         </li>
       ))}

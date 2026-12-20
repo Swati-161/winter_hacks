@@ -1118,6 +1118,9 @@ Frontend `PUT`s the file to `uploadUrl` with the returned headers, then sends `i
 {
   "routeId": "rte_01",
   "volunteerId": "vol_01",
+  "volunteerName": "Riya",
+  "volunteerLocation": { "lat": 28.62, "lng": 77.21, "updatedAt": null },
+  "allocationStatus": "accepted",
   "etaMinutes": 34,
   "stops": [
     { "seq": 1, "kind": "pickup", "allocationId": "alc_01", "lat": 28.5708, "lng": 77.326 },
@@ -1133,6 +1136,8 @@ Frontend `PUT`s the file to `uploadUrl` with the returned headers, then sends `i
 
 If maps are not live, `geometry` may be a straight line and `source` is `"haversine_fallback"`. External Google Maps directions are a last-resort link only.
 
+The donor who created the donation can also read this route, so the donor and the NGO can follow the assigned volunteer. `volunteerLocation` is the volunteer's last saved location. `updatedAt` is set when the volunteer updates `lat` or `lng` through `PATCH /volunteers/me`, and is `null` for the seeded location. Another donor receives 404.
+
 ### 11.4 `GET /command-centre`
 
 Admin only.
@@ -1144,10 +1149,10 @@ Admin only.
     { "donationId": "dnr_01", "lat": 28.5708, "lng": 77.326, "status": "matched", "plates": 80, "safeUntil": "2026-12-20T19:30:00.000Z" }
   ],
   "ngos": [
-    { "ngoId": "ngo_01", "lat": 28.6139, "lng": 77.209, "needLevel": 3, "availableCapacityPlates": 70 }
+    { "ngoId": "ngo_01", "ngoName": "Hope Kitchen", "lat": 28.6139, "lng": 77.209, "needLevel": 3, "availableCapacityPlates": 70 }
   ],
   "volunteers": [
-    { "volunteerId": "vol_01", "lat": 28.62, "lng": 77.21, "available": true }
+    { "volunteerId": "vol_01", "volunteerName": "Riya", "lat": 28.62, "lng": 77.21, "available": true }
   ],
   "allocations": [
     { "allocationId": "alc_01", "donationId": "dnr_01", "ngoId": "ngo_01", "volunteerId": "vol_01", "allocatedPlates": 50, "status": "accepted" }
