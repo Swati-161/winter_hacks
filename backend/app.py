@@ -12,6 +12,8 @@ from urllib.parse import parse_qs
 import config
 from auth import authenticate
 from errors import ApiError
+from services.command_centre import get_command_centre
+from services.routes import get_route
 from services.allocations import (
     accept_allocation,
     deliver_allocation,
@@ -235,6 +237,11 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
         from ai.parse import parse_donation
 
         return 200, parse_donation(user, body)
+
+    if method == "GET" and path.startswith("/routes/") and path.count("/") == 2:
+        return 200, get_route(user, path.split("/")[2])
+    if method == "GET" and path == "/command-centre":
+        return 200, get_command_centre(user)
 
     later = (
         path.startswith("/routes/")
