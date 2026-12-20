@@ -5,6 +5,7 @@ venv/
 .env
 .aws-sam/
 backend/.local-data.json
+backend/.local-uploads/
 .DS_Store
 node_modules/
 frontend/dist/

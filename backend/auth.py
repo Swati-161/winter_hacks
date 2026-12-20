@@ -42,7 +42,12 @@ def authenticate(headers: dict[str, str], required: bool = True) -> dict[str, An
 
     authorization = _header(headers, "Authorization")
     if authorization:
-        raise ApiError(401, "UNAUTHORIZED", "Cognito auth is not enabled in this phase. Use demo headers.")
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not token.strip():
+            raise ApiError(401, "UNAUTHORIZED", "Authorization must use a Bearer token.")
+        from cognito_auth import authenticate_bearer
+
+        return authenticate_bearer(token.strip())
 
     raise ApiError(401, "UNAUTHORIZED", "Authentication required.")
 

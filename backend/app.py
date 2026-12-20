@@ -27,7 +27,9 @@ from services.estimate import estimate_surplus
 from services.ngos import get_ngo, list_ngos, patch_ngo
 from services.notifications import list_notifications, mark_read
 from services.stats import get_stats
+from services.uploads import create_presigned_upload, store_local_upload
 from services.volunteers import accept_task, create_volunteer, get_me, list_tasks, patch_me, pickup_allocation
+from urllib.parse import unquote
 from store import begin_request_cache, end_request_cache, get_store
 from timeutil import isoformat, utcnow
 
@@ -97,7 +99,7 @@ def _cors_headers(headers: dict[str, str]) -> dict[str, str]:
         "Content-Type": "application/json",
         "Access-Control-Allow-Origin": allow_origin,
         "Access-Control-Allow-Headers": "Authorization,Content-Type,Idempotency-Key,X-FeastForward-Demo,X-FeastForward-Role,X-FeastForward-User-Id,X-FeastForward-Ngo-Id",
-        "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS",
+        "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,OPTIONS",
         "Access-Control-Allow-Credentials": "true",
     }
 
@@ -237,6 +239,8 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
         from ai.parse import parse_donation
 
         return 200, parse_donation(user, body)
+    if method == "POST" and path == "/uploads/presign":
+        return 200, create_presigned_upload(user, body)
 
     if method == "GET" and path.startswith("/routes/") and path.count("/") == 2:
         return 200, get_route(user, path.split("/")[2])
@@ -268,6 +272,16 @@ def _handle_event(event: dict[str, Any]) -> dict[str, Any]:
         if method == "OPTIONS":
             return _response(204, None, headers)
         query = _query(event)
+        if method == "PUT" and path.startswith("/uploads/file/"):
+            raw = event.get("body") or ""
+            if event.get("isBase64Encoded"):
+                content = base64.b64decode(raw)
+            elif isinstance(raw, bytes):
+                content = raw
+            else:
+                content = raw.encode("latin-1")
+            key = unquote(path[len("/uploads/file/"):])
+            return _response(200, store_local_upload(key, query, headers, content), headers)
         body = _body(event) if method in {"POST", "PATCH", "PUT"} else {}
         public = (method, path) in PUBLIC_PATHS
         user = None if public else authenticate(headers, required=True)

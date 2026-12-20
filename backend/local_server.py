@@ -25,7 +25,20 @@ class Handler(BaseHTTPRequestHandler):
     def _handle(self) -> None:
         parsed = urlparse(self.path)
         length = int(self.headers.get("Content-Length") or 0)
-        raw_body = self.rfile.read(length).decode("utf-8") if length else None
+        raw = self.rfile.read(length) if length else b""
+        is_base64 = False
+        try:
+            raw_body = raw.decode("utf-8") if raw else None
+        except UnicodeDecodeError:
+            import base64
+
+            raw_body = base64.b64encode(raw).decode("ascii")
+            is_base64 = True
+        if self.command == "PUT" and raw:
+            import base64
+
+            raw_body = base64.b64encode(raw).decode("ascii")
+            is_base64 = True
         event = {
             "httpMethod": self.command,
             "path": parsed.path,
@@ -33,7 +46,7 @@ class Handler(BaseHTTPRequestHandler):
             "rawQueryString": parsed.query,
             "headers": {key: value for key, value in self.headers.items()},
             "body": raw_body,
-            "isBase64Encoded": False,
+            "isBase64Encoded": is_base64,
             "queryStringParameters": None,
         }
         result = handle_event(event)
@@ -57,6 +70,9 @@ class Handler(BaseHTTPRequestHandler):
         self._handle()
 
     def do_OPTIONS(self) -> None:
+        self._handle()
+
+    def do_PUT(self) -> None:
         self._handle()
 
 

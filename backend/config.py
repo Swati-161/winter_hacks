@@ -50,6 +50,16 @@ VOLUNTEERS_TABLE = _str("VOLUNTEERS_TABLE", "feastforward-volunteers")
 NOTIFICATIONS_TABLE = _str("NOTIFICATIONS_TABLE", "feastforward-notifications")
 AGENT_EVENTS_TABLE = _str("AGENT_EVENTS_TABLE", "feastforward-agent-events")
 
+COGNITO_USER_POOL_ID = _str("COGNITO_USER_POOL_ID", "")
+COGNITO_CLIENT_ID = _str("COGNITO_CLIENT_ID", "")
+
+UPLOAD_BUCKET = _str("UPLOAD_BUCKET", "")
+UPLOAD_MAX_BYTES = _int("UPLOAD_MAX_BYTES", 5 * 1024 * 1024)
+UPLOAD_URL_EXPIRES_SECONDS = _int("UPLOAD_URL_EXPIRES_SECONDS", 300)
+UPLOAD_SIGNING_SECRET = _str("UPLOAD_SIGNING_SECRET", "feastforward-local-upload")
+LOCAL_UPLOAD_DIR = _str("LOCAL_UPLOAD_DIR", os.path.join(os.path.dirname(__file__), ".local-uploads"))
+LOCAL_API_BASE_URL = _str("LOCAL_API_BASE_URL", "http://127.0.0.1:3000").rstrip("/")
+
 SEED_CITY_NAME = _str("SEED_CITY", "Delhi")
 SEED_CITY_LAT = _float("SEED_CITY_LAT", 28.6139)
 SEED_CITY_LNG = _float("SEED_CITY_LNG", 77.2090)
@@ -138,5 +148,5 @@ def public_config() -> dict[str, Any]:
         "demoMode": DEMO_MODE,
         "mapsEnabled": False,
         "aiParseEnabled": bool(BEDROCK_MODEL_ID),
-        "uploadsEnabled": False,
+        "uploadsEnabled": bool(UPLOAD_BUCKET) or STORAGE != "dynamodb",
     }
