@@ -9,6 +9,7 @@ from geo import haversine_km, travel_minutes
 from ids import new_id
 from services.events import append_agent_event, notify, user_for_ngo
 from services.serialize import ngo_capacity
+from services.travel import road_estimates
 from services.volunteers import release_volunteer
 from store import get_store
 from timeutil import add_minutes, isoformat, minutes_between, parse_iso, utcnow
@@ -86,7 +87,13 @@ def release_allocation(allocation: dict[str, Any], restore_tried: bool, delivere
     release_volunteer(allocation)
 
 
-def _eligible(donation: dict[str, Any], ngo: dict[str, Any], remaining: int, now) -> dict[str, Any] | None:
+def _eligible(
+    donation: dict[str, Any],
+    ngo: dict[str, Any],
+    remaining: int,
+    now,
+    travel: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
     if not ngo.get("active"):
         return None
     if ngo["ngoId"] in (donation.get("triedNgoIds") or []):
@@ -104,10 +111,15 @@ def _eligible(donation: dict[str, Any], ngo: dict[str, Any], remaining: int, now
     if capabilities and storage not in capabilities and not packaged_ok:
         return None
 
-    distance = haversine_km(donation["lat"], donation["lng"], ngo["lat"], ngo["lng"])
-    if distance > config.MAX_RADIUS_KM:
+    straight_distance = haversine_km(donation["lat"], donation["lng"], ngo["lat"], ngo["lng"])
+    if straight_distance > config.MAX_RADIUS_KM:
         return None
-    eta = travel_minutes(distance)
+    if travel is None:
+        distance = straight_distance
+        eta = travel_minutes(distance)
+    else:
+        distance = float(travel["distanceKm"])
+        eta = float(travel["etaMinutes"])
     deadline = parse_iso(donation.get("safeUntil"))
     if deadline is None:
         return None
@@ -118,7 +130,7 @@ def _eligible(donation: dict[str, Any], ngo: dict[str, Any], remaining: int, now
     take_cap = min(available, unmet, remaining)
     fit = min(ngo["capacityPlates"], remaining) / max(ngo["capacityPlates"], remaining)
     score = (
-        config.W_DIST * (1 - distance / config.MAX_RADIUS_KM)
+        config.W_DIST * (1 - min(distance, config.MAX_RADIUS_KM) / config.MAX_RADIUS_KM)
         + config.W_NEED * (int(ngo["needLevel"]) / 3)
         + config.W_FIT * fit
     )
@@ -127,6 +139,7 @@ def _eligible(donation: dict[str, Any], ngo: dict[str, Any], remaining: int, now
         "ngo": ngo,
         "distanceKm": distance,
         "etaMinutes": round(eta),
+        "travelSource": (travel or {}).get("source", "haversine_fallback"),
         "score": score,
         "takeCap": take_cap,
         "fillRatio": fill_ratio,
@@ -155,9 +168,31 @@ def match_donation(donation_id: str) -> dict[str, Any] | None:
     append_agent_event(donation_id, "candidates", "Deterministic candidate filter and greedy allocation started.", tool_name="optimize_allocation")
 
     remaining = int(donation["plates"]) - int(donation.get("allocatedPlates") or 0)
+    ngos = store.list_ngos()
+    nearby = {
+        ngo["ngoId"]: (float(ngo["lat"]), float(ngo["lng"]))
+        for ngo in ngos
+        if ngo.get("lat") is not None
+        and ngo.get("lng") is not None
+        and haversine_km(donation["lat"], donation["lng"], ngo["lat"], ngo["lng"]) <= config.MAX_RADIUS_KM
+    }
+    travel = road_estimates((float(donation["lat"]), float(donation["lng"])), nearby)
+    road_count = sum(1 for item in travel.values() if item["source"] == "location_service")
+    if nearby:
+        append_agent_event(
+            donation_id,
+            "travel",
+            (
+                f"Road travel estimates from Amazon Location Service used for {road_count} of {len(nearby)} nearby NGOs."
+                if road_count
+                else "Straight-line travel estimates used because road travel estimates were unavailable."
+            ),
+            tool_name="estimate_travel",
+        )
+
     candidates = []
-    for ngo in store.list_ngos():
-        item = _eligible(donation, ngo, remaining, now)
+    for ngo in ngos:
+        item = _eligible(donation, ngo, remaining, now, travel.get(ngo["ngoId"]))
         if item:
             candidates.append(item)
 
