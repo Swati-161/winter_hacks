@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#536171"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#D86613"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#1b2733" flood-opacity="0.10"/>
+    </filter>
+    <style>
+      text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #232F3E; }
+      .title { font-size: 48px; font-weight: 700; }
+      .subtitle { font-size: 24px; fill: #5b6775; }
+      .name { font-size: 28px; font-weight: 700; }
+      .desc { font-size: 20px; fill: #4d5966; }
+      .edge { font-size: 18px; fill: #465463; }
+      .flow { fill: none; stroke: #536171; stroke-width: 3; marker-end: url(#arrow); }
+      .flow-both { fill: none; stroke: #536171; stroke-width: 3; marker-end: url(#arrow); marker-start: url(#arrow); }
+      .pending { fill: none; stroke: #D86613; stroke-width: 3; stroke-dasharray: 10 8; marker-end: url(#arrow-orange); }
+      .box { fill: #ffffff; stroke: #c9d1d9; stroke-width: 2; filter: url(#shadow); }
+      .badge-text { font-size: 22px; font-weight: 700; fill: #ffffff; }
+    </style>
+  </defs>
+
+  <rect width="1920" height="1080" fill="#f7f8fa"/>
+
+  <text x="80" y="88" class="title">FeastForward - System Architecture</text>
+  <text x="80" y="130" class="subtitle">AWS serverless architecture | Region ap-south-1 (Mumbai)</text>
+
+  <!-- AWS cloud boundary -->
+  <rect x="500" y="180" width="1340" height="790" rx="22" fill="#ffffff" stroke="#232F3E" stroke-width="2.5" stroke-dasharray="0"/>
+  <rect x="500" y="180" width="1340" height="58" rx="22" fill="#232F3E"/>
+  <rect x="500" y="215" width="1340" height="23" fill="#232F3E"/>
+  <text x="530" y="219" font-size="26" font-weight="700" fill="#ffffff">AWS Cloud</text>
+  <text x="1810" y="219" text-anchor="end" font-size="20" fill="#FFB45C">Infrastructure as code: AWS SAM and AWS CloudFormation</text>
+
+  <!-- Users -->
+  <rect x="70" y="430" width="340" height="190" rx="18" class="box"/>
+  <circle cx="130" cy="490" r="28" fill="#2f8a4e"/>
+  <circle cx="130" cy="481" r="9" fill="#ffffff"/>
+  <path d="M112 505 Q130 488 148 505" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <text x="174" y="500" class="name">Users</text>
+  <text x="100" y="552" class="desc">Donors | NGOs</text>
+  <text x="100" y="582" class="desc">Volunteers | Admin</text>
+  <text x="100" y="608" class="desc">Web browser</text>
+
+  <!-- Amplify -->
+  <rect x="580" y="280" width="390" height="150" rx="16" class="box"/>
+  <rect x="604" y="316" width="76" height="76" rx="12" fill="#DD344C"/>
+  <text x="642" y="363" text-anchor="middle" class="badge-text">AMP</text>
+  <text x="704" y="342" class="name">AWS Amplify Hosting</text>
+  <text x="704" y="378" class="desc">Hosts the React web app</text>
+
+  <!-- API Gateway -->
+  <rect x="580" y="510" width="390" height="150" rx="16" class="box"/>
+  <rect x="604" y="546" width="76" height="76" rx="12" fill="#8C4FFF"/>
+  <text x="642" y="593" text-anchor="middle" class="badge-text">API</text>
+  <text x="704" y="572" class="name">Amazon API Gateway</text>
+  <text x="704" y="608" class="desc">HTTP API and CORS</text>
+
+  <!-- Lambda -->
+  <rect x="1070" y="510" width="360" height="150" rx="16" class="box"/>
+  <rect x="1094" y="546" width="76" height="76" rx="12" fill="#ED7100"/>
+  <text x="1132" y="596" text-anchor="middle" font-size="38" font-weight="700" fill="#ffffff">&#955;</text>
+  <text x="1190" y="572" class="name">AWS Lambda</text>
+  <text x="1190" y="608" class="desc">Python backend</text>
+
+  <!-- Cognito -->
+  <rect x="580" y="760" width="390" height="150" rx="16" class="box"/>
+  <rect x="604" y="796" width="76" height="76" rx="12" fill="#DD344C"/>
+  <text x="642" y="843" text-anchor="middle" class="badge-text">ID</text>
+  <text x="704" y="822" class="name">Amazon Cognito</text>
+  <text x="704" y="858" class="desc">User accounts and role groups</text>
+
+  <!-- Location -->
+  <rect x="1475" y="280" width="340" height="160" rx="16" class="box"/>
+  <rect x="1522" y="304" width="64" height="64" rx="10" fill="#7C3AED"/>
+  <circle cx="1554" cy="332" r="13" fill="none" stroke="#ffffff" stroke-width="4"/>
+  <path d="M1554 319 v13 l9 6" fill="none" stroke="#ffffff" stroke-width="3"/>
+  <text x="1522" y="402" font-size="24" font-weight="700">Amazon Location Service</text>
+  <text x="1522" y="428" font-size="18" fill="#4d5966">Travel times and routes</text>
+
+  <!-- Bedrock -->
+  <rect x="1475" y="500" width="340" height="185" rx="16" fill="#fffaf4" stroke="#D86613" stroke-width="2.5" stroke-dasharray="9 7"/>
+  <rect x="1497" y="520" width="64" height="64" rx="10" fill="#01A88D"/>
+  <text x="1529" y="561" text-anchor="middle" class="badge-text">AI</text>
+  <text x="1575" y="562" font-size="25" font-weight="700">Amazon Bedrock</text>
+  <text x="1497" y="620" font-size="19" fill="#4d5966">Text parsing and matching</text>
+  <text x="1497" y="652" font-size="18" font-weight="700" fill="#B45309">Access pending | fallback used</text>
+
+  <!-- DynamoDB -->
+  <rect x="1070" y="760" width="340" height="150" rx="16" class="box"/>
+  <rect x="1092" y="796" width="72" height="76" rx="12" fill="#4053D6"/>
+  <text x="1128" y="843" text-anchor="middle" class="badge-text">DB</text>
+  <text x="1182" y="822" class="name">Amazon DynamoDB</text>
+  <text x="1182" y="858" class="desc">Persistent storage</text>
+
+  <!-- S3 -->
+  <rect x="1460" y="760" width="340" height="150" rx="16" class="box"/>
+  <rect x="1482" y="796" width="72" height="76" rx="12" fill="#7AA116"/>
+  <text x="1518" y="843" text-anchor="middle" class="badge-text">S3</text>
+  <text x="1572" y="822" class="name">Amazon S3</text>
+  <text x="1572" y="858" class="desc">Food photo uploads</text>
+
+  <!-- Connections -->
+  <!-- Users to Amplify -->
+  <path d="M 240 430 V 355 H 570" class="flow"/>
+  <text x="292" y="340" class="edge">Loads the web app</text>
+
+  <!-- Users to API Gateway -->
+  <path d="M 410 525 H 570" class="flow"/>
+  <text x="420" y="508" class="edge">HTTPS requests</text>
+
+  <!-- Users to Cognito -->
+  <path d="M 180 620 V 835 H 570" class="flow-both"/>
+  <text x="205" y="760" class="edge">Sign in and registration</text>
+
+  <!-- API to Lambda -->
+  <path d="M 970 585 H 1060" class="flow"/>
+
+  <!-- Lambda to Location -->
+  <path d="M 1250 510 V 360 H 1465" class="flow"/>
+
+  <!-- Lambda to Bedrock -->
+  <path d="M 1430 585 H 1465" class="pending"/>
+
+  <!-- Lambda to DynamoDB -->
+  <path d="M 1240 660 V 750" class="flow"/>
+
+  <!-- Lambda to S3 -->
+  <path d="M 1370 660 V 710 H 1630 V 750" class="flow"/>
+
+  <!-- Lambda to Cognito: token verification and groups -->
+  <path d="M 1110 660 V 690 H 1010 V 835 H 980" class="flow"/>
+  <text x="1000" y="730" class="edge" text-anchor="end">Verifies tokens</text>
+
+  <text x="80" y="1025" font-size="20" fill="#5b6775">Dashed connection: Amazon Bedrock is integrated with a rule-based fallback. Bedrock access for the account is still pending, so the demo uses the fallback.</text>
+</svg>
