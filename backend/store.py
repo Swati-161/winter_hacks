@@ -5,9 +5,20 @@ from __future__ import annotations
 import json
 import os
 import threading
+from contextvars import ContextVar
 from copy import deepcopy
 from decimal import Decimal
 from typing import Any, Protocol
+
+_request_cache: ContextVar[dict[str, list[dict[str, Any]]] | None] = ContextVar("request_cache", default=None)
+
+
+def begin_request_cache() -> None:
+    _request_cache.set({})
+
+
+def end_request_cache() -> None:
+    _request_cache.set(None)
 
 import config
 import seed_data
@@ -245,13 +256,25 @@ class DynamoStore:
         return from_dynamo(dict(item)) if item else None
 
     def _scan(self, table: Any) -> list[dict[str, Any]]:
+        cache = _request_cache.get()
+        name = table.name
+        if cache is not None and name in cache:
+            return deepcopy(cache[name])
         items: list[dict[str, Any]] = []
         response = table.scan()
         items.extend(response.get("Items", []))
         while "LastEvaluatedKey" in response:
             response = table.scan(ExclusiveStartKey=response["LastEvaluatedKey"])
             items.extend(response.get("Items", []))
-        return [from_dynamo(dict(item)) for item in items]
+        result = [from_dynamo(dict(item)) for item in items]
+        if cache is not None:
+            cache[name] = deepcopy(result)
+        return result
+
+    def _invalidate(self, table: Any) -> None:
+        cache = _request_cache.get()
+        if cache is not None:
+            cache.pop(table.name, None)
 
     def get_user(self, user_id: str) -> dict[str, Any] | None:
         return self._get(self.users, {"userId": user_id})
@@ -261,6 +284,7 @@ class DynamoStore:
 
     def put_user(self, item: dict[str, Any]) -> None:
         self.users.put_item(Item=to_dynamo(item))
+        self._invalidate(self.users)
 
     def get_ngo(self, ngo_id: str) -> dict[str, Any] | None:
         return self._get(self.ngos, {"ngoId": ngo_id})
@@ -270,6 +294,7 @@ class DynamoStore:
 
     def put_ngo(self, item: dict[str, Any]) -> None:
         self.ngos.put_item(Item=to_dynamo(item))
+        self._invalidate(self.ngos)
 
     def get_donation(self, donation_id: str) -> dict[str, Any] | None:
         return self._get(self.donations, {"donationId": donation_id})
@@ -279,6 +304,7 @@ class DynamoStore:
 
     def put_donation(self, item: dict[str, Any]) -> None:
         self.donations.put_item(Item=to_dynamo(item))
+        self._invalidate(self.donations)
 
     def get_allocation(self, allocation_id: str) -> dict[str, Any] | None:
         return self._get(self.allocations, {"allocationId": allocation_id})
@@ -288,6 +314,7 @@ class DynamoStore:
 
     def put_allocation(self, item: dict[str, Any]) -> None:
         self.allocations.put_item(Item=to_dynamo(item))
+        self._invalidate(self.allocations)
 
     def get_idempotency(self, key: str) -> dict[str, Any] | None:
         return self._get(self.idempotency, {"idempotencyKey": key})
@@ -296,6 +323,7 @@ class DynamoStore:
         payload = dict(item)
         payload["idempotencyKey"] = key
         self.idempotency.put_item(Item=to_dynamo(payload))
+        self._invalidate(self.idempotency)
 
     def get_volunteer(self, volunteer_id: str) -> dict[str, Any] | None:
         return self._get(self.volunteers, {"volunteerId": volunteer_id})
@@ -305,6 +333,7 @@ class DynamoStore:
 
     def put_volunteer(self, item: dict[str, Any]) -> None:
         self.volunteers.put_item(Item=to_dynamo(item))
+        self._invalidate(self.volunteers)
 
     def get_notification(self, user_id: str, notification_id: str) -> dict[str, Any] | None:
         item = self._get(self.notifications, {"userId": user_id, "notificationId": notification_id})
@@ -318,6 +347,7 @@ class DynamoStore:
 
     def put_notification(self, item: dict[str, Any]) -> None:
         self.notifications.put_item(Item=to_dynamo(item))
+        self._invalidate(self.notifications)
 
     def list_agent_events(self, donation_id: str) -> list[dict[str, Any]]:
         items = [item for item in self._scan(self.agent_events) if item.get("donationId") == donation_id]
@@ -326,6 +356,7 @@ class DynamoStore:
 
     def put_agent_event(self, item: dict[str, Any]) -> None:
         self.agent_events.put_item(Item=to_dynamo(item))
+        self._invalidate(self.agent_events)
 
     def is_empty(self) -> bool:
         return not self.list_users() and not self.list_ngos()
@@ -395,4 +426,24 @@ def seed_if_needed(store: Store) -> None:
     if store.volunteers_empty():
         for volunteer in seed_data.volunteers():
             store.put_volunteer(volunteer)
+    raise_seed_demand(store)
     reconcile_reservations(store)
+
+
+def raise_seed_demand(store: Store) -> None:
+    """Raise demo NGO demand and capacity once, keeping later delivery reductions."""
+    targets = {item["ngoId"]: item for item in seed_data.ngos()}
+    for ngo_id, previous in seed_data.PREVIOUS_SEED_LIMITS.items():
+        ngo = store.get_ngo(ngo_id)
+        target = targets.get(ngo_id)
+        if ngo is None or target is None or ngo.get("demandBoostApplied"):
+            continue
+        demand_increase = int(target["demandPlates"]) - int(previous["demandPlates"])
+        capacity_increase = int(target["capacityPlates"]) - int(previous["capacityPlates"])
+        if int(ngo.get("demandPlates") or 0) < int(target["demandPlates"]):
+            ngo["demandPlates"] = max(0, int(ngo.get("demandPlates") or 0) + demand_increase)
+        if int(ngo.get("capacityPlates") or 0) < int(target["capacityPlates"]):
+            ngo["capacityPlates"] = max(0, int(ngo.get("capacityPlates") or 0) + capacity_increase)
+        ngo["demandBoostApplied"] = True
+        ngo["version"] = int(ngo.get("version") or 1) + 1
+        store.put_ngo(ngo)

@@ -2,6 +2,12 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: FeastForward API on Lambda, API Gateway, and DynamoDB
 
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: ""
+    Description: Bedrock model or inference profile ID. Leave empty to use greedy matching.
+
 Globals:
   Function:
     Runtime: python3.11
@@ -20,6 +26,7 @@ Globals:
         NOTIFICATIONS_TABLE: !Ref NotificationsTable
         AGENT_EVENTS_TABLE: !Ref AgentEventsTable
         RESPONSE_TIMEOUT_MINUTES: "2"
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
 
 Resources:
   HttpApi:
@@ -79,7 +86,13 @@ Resources:
             TableName: !Ref NotificationsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref AgentEventsTable
-
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource:
+                - !Sub "arn:aws:bedrock:*::foundation-model/*"
+                - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*"
   UsersTable:
     Type: AWS::DynamoDB::Table
     Properties:

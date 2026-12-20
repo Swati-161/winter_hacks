@@ -183,15 +183,28 @@ def users() -> list[dict[str, Any]]:
 
 def ngos() -> list[dict[str, Any]]:
     return [
-        _ngo("ngo_01", "Asha Community Kitchen", 28.6139, 77.2090, "Connaught Place, New Delhi", 120, 90, 3, True, "9999900001"),
-        _ngo("ngo_02", "Yamuna Relief", 28.6280, 77.2410, "ITO, New Delhi", 80, 70, 3, False, "9999900002"),
-        _ngo("ngo_03", "Noida Night Shelter", 28.5708, 77.3260, "Sector 18, Noida", 60, 55, 2, True, "9999900003"),
-        _ngo("ngo_04", "Saket Hope Foundation", 28.5245, 77.2066, "Saket, New Delhi", 100, 40, 2, True, "9999900004"),
-        _ngo("ngo_05", "Karol Bagh Seva", 28.6517, 77.1906, "Karol Bagh, New Delhi", 70, 65, 3, False, "9999900005"),
-        _ngo("ngo_06", "Mayur Vihar Meals", 28.6090, 77.2950, "Mayur Vihar, New Delhi", 50, 30, 1, True, "9999900006"),
-        _ngo("ngo_07", "Ghaziabad Community Table", 28.6692, 77.4538, "Indirapuram, Ghaziabad", 90, 50, 2, True, "9999900007"),
-        _ngo("ngo_08", "Dwarka Food Bank", 28.5921, 77.0460, "Dwarka, New Delhi", 110, 45, 1, False, "9999900008"),
+        _ngo("ngo_01", "Asha Community Kitchen", 28.6139, 77.2090, "Connaught Place, New Delhi", 300, 300, 3, True, "9999900001"),
+        _ngo("ngo_02", "Yamuna Relief", 28.6280, 77.2410, "ITO, New Delhi", 250, 250, 3, False, "9999900002"),
+        _ngo("ngo_03", "Noida Night Shelter", 28.5708, 77.3260, "Sector 18, Noida", 220, 220, 2, True, "9999900003"),
+        _ngo("ngo_04", "Saket Hope Foundation", 28.5245, 77.2066, "Saket, New Delhi", 200, 200, 2, True, "9999900004"),
+        _ngo("ngo_05", "Karol Bagh Seva", 28.6517, 77.1906, "Karol Bagh, New Delhi", 240, 240, 3, False, "9999900005"),
+        _ngo("ngo_06", "Mayur Vihar Meals", 28.6090, 77.2950, "Mayur Vihar, New Delhi", 150, 150, 1, True, "9999900006"),
+        _ngo("ngo_07", "Ghaziabad Community Table", 28.6692, 77.4538, "Indirapuram, Ghaziabad", 180, 180, 2, True, "9999900007"),
+        _ngo("ngo_08", "Dwarka Food Bank", 28.5921, 77.0460, "Dwarka, New Delhi", 260, 260, 1, False, "9999900008"),
     ]
+
+
+# Values used by the first seed. Existing records are raised by the difference once.
+PREVIOUS_SEED_LIMITS = {
+    "ngo_01": {"capacityPlates": 120, "demandPlates": 90},
+    "ngo_02": {"capacityPlates": 80, "demandPlates": 70},
+    "ngo_03": {"capacityPlates": 60, "demandPlates": 55},
+    "ngo_04": {"capacityPlates": 100, "demandPlates": 40},
+    "ngo_05": {"capacityPlates": 70, "demandPlates": 65},
+    "ngo_06": {"capacityPlates": 50, "demandPlates": 30},
+    "ngo_07": {"capacityPlates": 90, "demandPlates": 50},
+    "ngo_08": {"capacityPlates": 110, "demandPlates": 45},
+}
 
 
 def volunteers() -> list[dict[str, Any]]:

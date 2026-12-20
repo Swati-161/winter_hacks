@@ -35,6 +35,8 @@ def _json(name: str, default: Any) -> Any:
 
 
 AWS_REGION = _str("AWS_REGION", "ap-south-1")
+BEDROCK_MODEL_ID = _str("BEDROCK_MODEL_ID", "")
+BEDROCK_TIMEOUT_SECONDS = _float("BEDROCK_TIMEOUT_SECONDS", 8)
 DEMO_MODE = _bool("DEMO_MODE", True)
 STORAGE = _str("STORAGE", "local")
 LOCAL_DATA_PATH = _str("LOCAL_DATA_PATH", os.path.join(os.path.dirname(__file__), ".local-data.json"))
@@ -135,6 +137,6 @@ def public_config() -> dict[str, Any]:
         "storageConditions": STORAGE_CONDITIONS,
         "demoMode": DEMO_MODE,
         "mapsEnabled": False,
-        "aiParseEnabled": False,
+        "aiParseEnabled": bool(BEDROCK_MODEL_ID),
         "uploadsEnabled": False,
     }

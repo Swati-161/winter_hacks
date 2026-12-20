@@ -14,17 +14,28 @@ from timeutil import isoformat, parse_iso, utcnow
 def apply_lazy_checks(donation_id: str | None = None) -> None:
     store = get_store()
     donations = [store.get_donation(donation_id)] if donation_id else store.list_donations()
+    allocations = store.list_allocations()
+    by_donation: dict[str, list[dict[str, Any]]] = {}
+    for allocation in allocations:
+        by_donation.setdefault(allocation["donationId"], []).append(allocation)
     now = utcnow()
     for donation in donations:
         if not donation:
             continue
-        _expire_or_timeout(donation, now)
+        related = by_donation.get(donation["donationId"], [])
+        status = donation.get("status")
+        if status in {"delivered", "needs_review"}:
+            continue
+        if status == "expired" and int(donation.get("deliveredPlates") or 0) == 0 and not any(
+            item["status"] == "picked_up" for item in related
+        ):
+            continue
+        _expire_or_timeout(donation, now, related)
 
 
-def _expire_or_timeout(donation: dict[str, Any], now) -> None:
+def _expire_or_timeout(donation: dict[str, Any], now, allocations: list[dict[str, Any]]) -> None:
     store = get_store()
     deadline = parse_iso(donation.get("safeUntil"))
-    allocations = [item for item in store.list_allocations() if item["donationId"] == donation["donationId"]]
     changed = False
 
     if deadline and now >= deadline and donation.get("status") not in {"delivered", "expired", "needs_review"}:
@@ -44,6 +55,16 @@ def _expire_or_timeout(donation: dict[str, Any], now) -> None:
             for item in store.list_allocations()
             if item["donationId"] == donation["donationId"]
         )
+        expired_plates = sum(
+            int(item["allocatedPlates"])
+            for item in store.list_allocations()
+            if item["donationId"] == donation["donationId"] and item["status"] == "expired"
+        )
+        if delivered > 0 and not still_moving and delivered + expired_plates >= int(donation["plates"]):
+            donation["status"] = "delivered"
+            donation["deliveredAt"] = donation.get("deliveredAt") or isoformat(now)
+            store.put_donation(donation)
+            return
         if delivered > 0 or still_moving:
             if changed:
                 notify(

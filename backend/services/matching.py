@@ -21,6 +21,8 @@ def refresh_donation_aggregates(donation_id: str) -> dict[str, Any] | None:
         return None
     allocations = [item for item in store.list_allocations() if item["donationId"] == donation_id]
     active = [item for item in allocations if item["status"] in config.ACTIVE_ALLOCATION_STATUSES]
+    expired_plates = sum(int(item["allocatedPlates"]) for item in allocations if item["status"] == "expired")
+    open_allocation = any(item["status"] in {"matched", "accepted", "picked_up"} for item in allocations)
     donation["allocatedPlates"] = sum(int(item["allocatedPlates"]) for item in active)
     donation["deliveredPlates"] = sum(int(item.get("deliveredPlates") or 0) for item in allocations if item["status"] == "delivered")
     donation["peopleFed"] = sum(int(item.get("peopleFed") or 0) for item in allocations if item["status"] == "delivered")
@@ -38,6 +40,13 @@ def refresh_donation_aggregates(donation_id: str) -> dict[str, Any] | None:
     remaining = int(donation["plates"]) - int(donation["allocatedPlates"])
     statuses = {item["status"] for item in active}
     if donation["deliveredPlates"] >= donation["plates"] and donation["plates"] > 0:
+        donation["status"] = "delivered"
+        donation["deliveredAt"] = donation.get("deliveredAt") or isoformat(utcnow())
+    elif (
+        donation["deliveredPlates"] > 0
+        and not open_allocation
+        and donation["deliveredPlates"] + expired_plates >= int(donation["plates"])
+    ):
         donation["status"] = "delivered"
         donation["deliveredAt"] = donation.get("deliveredAt") or isoformat(utcnow())
     elif donation["deliveredPlates"] > 0 and remaining == 0 and statuses <= {"delivered"}:
@@ -154,22 +163,54 @@ def match_donation(donation_id: str) -> dict[str, Any] | None:
 
     candidates.sort(key=lambda item: (item["fillRatio"] >= config.MIN_CAPACITY_FILL, item["score"]), reverse=True)
 
-    created = []
+    greedy_plan = []
+    planned_remaining = remaining
     for candidate in candidates:
-        if remaining <= 0:
+        if planned_remaining <= 0:
             break
         ngo = store.get_ngo(candidate["ngo"]["ngoId"])
         if ngo is None:
             continue
         available, unmet = ngo_capacity(ngo)
-        take = min(remaining, available, unmet)
+        take = min(planned_remaining, available, unmet)
+        if take <= 0:
+            continue
+        greedy_plan.append(
+            {
+                "candidate": candidate,
+                "ngoId": ngo["ngoId"],
+                "plates": take,
+                "reason": (
+                    f"{take} plates, {candidate['distanceKm']:.1f} km, ETA {candidate['etaMinutes']} min, "
+                    f"NGO needLevel {ngo['needLevel']}."
+                ),
+            }
+        )
+        planned_remaining -= take
+
+    from ai.agent import choose_plan
+
+    plan, match_source = choose_plan(donation, candidates, greedy_plan, remaining)
+
+    created = []
+    for step in plan:
+        if remaining <= 0:
+            break
+        candidate = step["candidate"]
+        ngo = store.get_ngo(step["ngoId"])
+        if ngo is None:
+            continue
+        available, unmet = ngo_capacity(ngo)
+        take = min(int(step["plates"]), remaining, available, unmet)
         if take <= 0:
             continue
         allocation_id = new_id("alc")
-        reason = (
-            f"{take} plates, {candidate['distanceKm']:.1f} km, ETA {candidate['etaMinutes']} min, "
-            f"NGO needLevel {ngo['needLevel']}."
-        )
+        reason = step["reason"]
+        if take != int(step["plates"]):
+            reason = (
+                f"{take} plates, {candidate['distanceKm']:.1f} km, ETA {candidate['etaMinutes']} min, "
+                f"NGO needLevel {ngo['needLevel']}."
+            )
         allocation = {
             "allocationId": allocation_id,
             "donationId": donation_id,
@@ -230,8 +271,12 @@ def match_donation(donation_id: str) -> dict[str, Any] | None:
     if created:
         if len(created) == 1:
             donation["matchReason"] = created[0]["matchReason"]
+        elif match_source == "agent":
+            donation["matchReason"] = " ".join(
+                f"{item['ngoId']}: {item['matchReason']}" for item in created
+            )
         else:
             donation["matchReason"] = f"Split across {len(created)} NGOs by capacity and travel time."
-        donation["matchSource"] = "greedy_fallback"
+        donation["matchSource"] = match_source
     store.put_donation(donation)
     return refresh_donation_aggregates(donation_id)

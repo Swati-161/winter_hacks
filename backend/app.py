@@ -26,7 +26,7 @@ from services.ngos import get_ngo, list_ngos, patch_ngo
 from services.notifications import list_notifications, mark_read
 from services.stats import get_stats
 from services.volunteers import accept_task, create_volunteer, get_me, list_tasks, patch_me, pickup_allocation
-from store import get_store
+from store import begin_request_cache, end_request_cache, get_store
 from timeutil import isoformat, utcnow
 
 PUBLIC_PATHS = {("GET", "/health"), ("GET", "/config"), ("GET", "/demo/personas")}
@@ -231,10 +231,14 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
         return 200, mark_read(user, path.split("/")[2], body)
     if method == "GET" and path == "/stats":
         return 200, get_stats()
+    if method == "POST" and path == "/ai/parse-donation":
+        from ai.parse import parse_donation
+
+        return 200, parse_donation(user, body)
 
     later = (
         path.startswith("/routes/")
-        or path in {"/uploads/presign", "/ai/parse-donation", "/command-centre"}
+        or path in {"/uploads/presign", "/command-centre"}
     )
     if later:
         raise ApiError(404, "NOT_FOUND", "This endpoint is not available in Phase 2.")
@@ -242,6 +246,14 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
 
 
 def handle_event(event: dict[str, Any]) -> dict[str, Any]:
+    begin_request_cache()
+    try:
+        return _handle_event(event)
+    finally:
+        end_request_cache()
+
+
+def _handle_event(event: dict[str, Any]) -> dict[str, Any]:
     headers = _headers(event)
     method, path = _method_path(event)
     try:
