@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from errors import ApiError, validation
-from geo import haversine_km
 from services.events import notify, user_for_volunteer
+from services.travel import road_estimates_to_destination
 from store import get_store
 from timeutil import isoformat, utcnow
 
@@ -161,7 +161,7 @@ def list_tasks(user: dict[str, Any]) -> dict[str, Any]:
 def assign_volunteer(allocation: dict[str, Any], donation: dict[str, Any]) -> dict[str, Any] | None:
     store = get_store()
     needed = int(allocation["allocatedPlates"])
-    candidates = []
+    eligible = []
     for volunteer in store.list_volunteers():
         if not volunteer.get("active") or not volunteer.get("available"):
             continue
@@ -169,7 +169,17 @@ def assign_volunteer(allocation: dict[str, Any], donation: dict[str, Any]) -> di
         capacity = int(volunteer.get("vehicleCapacityPlates") or 0)
         if capacity - reserved < needed:
             continue
-        distance = haversine_km(donation["lat"], donation["lng"], volunteer["lat"], volunteer["lng"])
+        if volunteer.get("lat") is None or volunteer.get("lng") is None:
+            continue
+        eligible.append(volunteer)
+
+    travel = road_estimates_to_destination(
+        {volunteer["volunteerId"]: (float(volunteer["lat"]), float(volunteer["lng"])) for volunteer in eligible},
+        (float(donation["lat"]), float(donation["lng"])),
+    )
+    candidates = []
+    for volunteer in eligible:
+        distance = travel[volunteer["volunteerId"]]["distanceKm"]
         # Prefer the primary demo volunteer when they can take the load, so the volunteer UI has work.
         demo_bonus = 0 if volunteer["volunteerId"] == "vol_01" else 1
         candidates.append((demo_bonus, distance, volunteer))
