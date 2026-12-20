@@ -9,7 +9,7 @@ import { Arrow } from '../components/ui/arrow'
 import { Button } from '../components/ui/button'
 import { buttonClass } from '../components/ui/buttonClass'
 import { LocationSharing } from '../components/LocationSharing'
-import { RouteMap } from '../components/RouteMap'
+import { VolunteerTracking } from '../components/VolunteerTracking'
 import { VolunteerProfile } from '../components/VolunteerProfile'
 import { directionsUrl } from '../lib/maps'
 import { useAction, useActionRunner, type RunAction } from '../lib/useActions'
@@ -81,7 +81,13 @@ function TaskCard({ task, serverTime, run }: { task: VolunteerTask; serverTime: 
             <Countdown safeUntil={task.safeUntil} serverTime={serverTime} />
           )}
           <p className="text-sm">{task.handlingNotes}</p>
-          <RouteMap routeId={task.taskId} pickup={pickup} dropoff={dropoff} />
+          <div data-tracking>
+            <VolunteerTracking
+              allocationId={task.taskId}
+              title={`Delivery from ${pickup.label} to ${dropoff.label}`}
+              plates={task.allocatedPlates}
+            />
+          </div>
           {pickedUp && (
             <a href={directionsUrl(dropoff)} target="_blank" rel="noreferrer" className={buttonClass('outline')}>
               Directions to dropoff
