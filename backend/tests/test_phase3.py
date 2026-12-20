@@ -120,6 +120,11 @@ class Phase3Tests(unittest.TestCase):
         self.assertIn("minutes remaining", alert["message"])
 
     def test_route_uses_straight_line_fallback(self) -> None:
+        import config
+
+        previous = config.LOCATION_ROUTES_ENABLED
+        config.LOCATION_ROUTES_ENABLED = False
+        self.addCleanup(setattr, config, "LOCATION_ROUTES_ENABLED", previous)
         donation = create_donation()
         allocation = donation["allocations"][0]
         status, route = call("GET", f"/routes/{allocation['allocationId']}", ADMIN)

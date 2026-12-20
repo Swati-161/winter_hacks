@@ -31,6 +31,7 @@ Globals:
         COGNITO_USER_POOL_ID: !Ref UserPool
         COGNITO_CLIENT_ID: !Ref UserPoolClient
         UPLOAD_BUCKET: !Ref UploadBucket
+        LOCATION_ROUTES_ENABLED: "true"
 
 Resources:
   HttpApi:
@@ -112,6 +113,11 @@ Resources:
               Action:
                 - s3:PutObject
               Resource: !Sub "${UploadBucket.Arn}/*"
+        - Statement:
+            - Effect: Allow
+              Action:
+                - geo-routes:CalculateRoutes
+              Resource: "*"
 
   UploadBucket:
     Type: AWS::S3::Bucket

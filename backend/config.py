@@ -35,6 +35,8 @@ def _json(name: str, default: Any) -> Any:
 
 
 AWS_REGION = _str("AWS_REGION", "ap-south-1")
+LOCATION_ROUTES_ENABLED = _bool("LOCATION_ROUTES_ENABLED", True)
+LOCATION_TIMEOUT_SECONDS = _float("LOCATION_TIMEOUT_SECONDS", 4)
 BEDROCK_MODEL_ID = _str("BEDROCK_MODEL_ID", "")
 BEDROCK_TIMEOUT_SECONDS = _float("BEDROCK_TIMEOUT_SECONDS", 8)
 DEMO_MODE = _bool("DEMO_MODE", True)
@@ -147,7 +149,7 @@ def public_config() -> dict[str, Any]:
         "eventTypes": EVENT_TYPES,
         "storageConditions": STORAGE_CONDITIONS,
         "demoMode": DEMO_MODE,
-        "mapsEnabled": False,
+        "mapsEnabled": LOCATION_ROUTES_ENABLED,
         "aiParseEnabled": bool(BEDROCK_MODEL_ID),
         "uploadsEnabled": bool(UPLOAD_BUCKET) or STORAGE != "dynamodb",
     }
