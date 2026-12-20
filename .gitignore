@@ -13,3 +13,4 @@ frontend/.env
 frontend/.env.local
 *.egg-info/
 .pytest_cache/
+frontend/*.zip
