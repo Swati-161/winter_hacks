@@ -185,12 +185,6 @@ VITE_API_BASE_URL=<ApiUrl stack output> npm run build
 - Hindi and regional-language quick post
 - Food-safety policy values reviewed with food-safety authorities and partner NGOs
 
-## Credits
-
-- Map tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
-- Food photos: `<CREDIT: "Unsplash">`
-- Fonts: Inter and Schibsted Grotesk (via Fontsource)
-
 ## Team
 
 - `Nishant Bidhu`: frontend
