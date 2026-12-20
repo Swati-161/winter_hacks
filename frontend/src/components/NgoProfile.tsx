@@ -1,8 +1,10 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { ApiRequestError, getNgo, patchNgo, type NgoSelf } from '../api'
 import { useApp } from '../app/AppContext'
+import { useToast } from '../app/ToastContext'
 import { errorMessage } from '../lib/useApi'
 import { ApiView } from './ApiView'
+import { ProfileSkeleton } from './Skeleton'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
 import { Field, Input } from './ui/field'
@@ -16,13 +18,13 @@ function EditForm({ ngo, onSaved, onCancel }: { ngo: NgoSelf; onSaved: () => voi
   const [capacity, setCapacity] = useState(String(ngo.capacityPlates))
   const [demand, setDemand] = useState(String(ngo.demandPlates))
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { showError, clearToasts } = useToast()
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
     if (saving) return
     setSaving(true)
-    setError(null)
+    clearToasts()
     try {
       await patchNgo(base.ngoId, {
         capacityPlates: Number(capacity),
@@ -44,7 +46,7 @@ function EditForm({ ngo, onSaved, onCancel }: { ngo: NgoSelf; onSaved: () => voi
           // Keep the original conflict message.
         }
       }
-      setError(message)
+      showError(message)
       setSaving(false)
     }
   }
@@ -75,11 +77,6 @@ function EditForm({ ngo, onSaved, onCancel }: { ngo: NgoSelf; onSaved: () => voi
           />
         </Field>
       </div>
-      {error && (
-        <p role="alert" className="rounded-xl bg-rose-soft px-3 py-2 break-words">
-          {error}
-        </p>
-      )}
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>
           {saving ? 'Saving…' : 'Save'}
@@ -98,7 +95,7 @@ export function NgoProfile({ ngoId }: { ngoId: string }) {
   const load = useCallback(() => loadSelf(ngoId), [ngoId])
 
   return (
-    <ApiView load={load} pollSeconds={config.pollSeconds}>
+    <ApiView load={load} skeleton={<ProfileSkeleton />} pollSeconds={config.pollSeconds}>
       {(ngo, refresh) => (
         <Card>
           <div className="flex items-start justify-between gap-3">

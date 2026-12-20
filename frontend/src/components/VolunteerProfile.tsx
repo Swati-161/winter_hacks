@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { getMyVolunteer, type Volunteer } from '../api'
 import { useApp } from '../app/AppContext'
+import { useToast } from '../app/ToastContext'
 import { cn } from '../lib/cn'
 import { errorMessage } from '../lib/useApi'
 import { updateMyVolunteer } from '../lib/volunteers'
 import { ApiView } from './ApiView'
+import { ProfileSkeleton } from './Skeleton'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
 import { Field, Input } from './ui/field'
@@ -16,16 +18,16 @@ function ProfileCard({ polled }: { polled: Volunteer }) {
   // null while untouched, so the field follows the saved value.
   const [capacity, setCapacity] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { showError, clearToasts } = useToast()
 
   const save = async (change: { available: boolean } | { vehicleCapacityPlates: number }) => {
     setBusy(true)
-    setError(null)
+    clearToasts()
     try {
       setSaved(await updateMyVolunteer(change, volunteer.version))
       if ('vehicleCapacityPlates' in change) setCapacity(null)
     } catch (problem) {
-      setError(errorMessage(problem))
+      showError(errorMessage(problem))
     }
     setBusy(false)
   }
@@ -78,11 +80,6 @@ function ProfileCard({ polled }: { polled: Volunteer }) {
           Save
         </Button>
       </form>
-      {error && (
-        <p role="alert" className="rounded-xl bg-rose-soft px-3 py-2 break-words">
-          {error}
-        </p>
-      )}
     </Card>
   )
 }
@@ -90,7 +87,7 @@ function ProfileCard({ polled }: { polled: Volunteer }) {
 export function VolunteerProfile() {
   const { config } = useApp()
   return (
-    <ApiView load={getMyVolunteer} pollSeconds={config.pollSeconds}>
+    <ApiView load={getMyVolunteer} skeleton={<ProfileSkeleton />} pollSeconds={config.pollSeconds}>
       {(volunteer) => <ProfileCard polled={volunteer} />}
     </ApiView>
   )

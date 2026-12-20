@@ -1,13 +1,14 @@
-import { listAllocations, type Allocation, type AllocationStatus } from '../api'
+import { listAllocations, listDonations, type Allocation, type AllocationStatus, type Donation } from '../api'
 import { useApp } from '../app/AppContext'
 import { DeliverAction, OfferActions, SelfPickupAction } from '../components/AllocationActions'
 import { ApiView } from '../components/ApiView'
 import { Countdown } from '../components/Countdown'
 import { Deadline } from '../components/Deadline'
-import { ErrorBar } from '../components/ErrorBar'
 import { FoodBadges } from '../components/FoodBadges'
+import { MatchSourceBadge } from '../components/MatchSourceBadge'
 import { NgoProfile } from '../components/NgoProfile'
 import { CardList, Page } from '../components/Page'
+import { ListSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
 import { buttonClass } from '../components/ui/buttonClass'
 import { formatDateTime } from '../lib/format'
@@ -17,7 +18,24 @@ import { volunteerName } from '../lib/volunteers'
 
 /** The most the API returns in one page. */
 const LIMIT = 50
-const load = () => listAllocations({ limit: LIMIT })
+type MatchSources = Map<string, Donation['matchSource']>
+
+/** Allocations come without `matchSource`, so offers take it from their donation. */
+async function loadMatchSources(allocations: Allocation[]): Promise<MatchSources> {
+  if (!allocations.some((item) => item.status === 'matched')) return new Map()
+  try {
+    const { items } = await listDonations({ limit: LIMIT })
+    return new Map(items.map((item) => [item.donationId, item.matchSource]))
+  } catch {
+    // Only a badge: the offers still work without it.
+    return new Map()
+  }
+}
+
+async function load() {
+  const response = await listAllocations({ limit: LIMIT })
+  return { ...response, matchSources: await loadMatchSources(response.items) }
+}
 
 const groups: { title: string; statuses: AllocationStatus[]; empty: string }[] = [
   { title: 'Offers', statuses: ['matched'], empty: 'No offers right now.' },
@@ -26,7 +44,15 @@ const groups: { title: string; statuses: AllocationStatus[]; empty: string }[] =
   { title: 'Done', statuses: ['delivered', 'rejected', 'timed_out', 'expired'], empty: 'Nothing finished yet.' },
 ]
 
-function AllocationCard({ allocation, run }: { allocation: Allocation; run: RunAction }) {
+function AllocationCard({
+  allocation,
+  matchSource,
+  run,
+}: {
+  allocation: Allocation
+  matchSource: Donation['matchSource'] | undefined
+  run: RunAction
+}) {
   const { personas } = useApp()
   const { status, donation, volunteerId } = allocation
   const onTheWay = status === 'accepted' || status === 'picked_up'
@@ -54,6 +80,9 @@ function AllocationCard({ allocation, run }: { allocation: Allocation; run: RunA
 
       {status === 'matched' && (
         <>
+          <div className="empty:hidden">
+            <MatchSourceBadge source={matchSource} />
+          </div>
           {allocation.matchReason && (
             <p className="text-sm">
               <strong>Why this match:</strong> {allocation.matchReason}
@@ -99,17 +128,15 @@ function AllocationCard({ allocation, run }: { allocation: Allocation; run: RunA
 
 export function NgoPage() {
   const { config, persona } = useApp()
-  const { error, clearError, runWith } = useActionRunner()
+  const runWith = useActionRunner()
 
   return (
     <Page title="NGO inbox" intro="Food offered to your kitchen.">
       {persona.ngoId && <NgoProfile ngoId={persona.ngoId} />}
 
-      <ErrorBar message={error} onDismiss={clearError} />
-
       <div className="mt-6">
-        <ApiView load={load} pollSeconds={config.pollSeconds}>
-          {({ items, nextCursor }, refresh) => {
+        <ApiView load={load} skeleton={<ListSkeleton />} pollSeconds={config.pollSeconds}>
+          {({ items, nextCursor, matchSources }, refresh) => {
             const run = runWith(refresh)
             return (
               <div className="grid gap-6">
@@ -121,7 +148,13 @@ export function NgoPage() {
                         {group.title} ({members.length})
                       </h2>
                       <CardList items={members} itemKey={(item) => item.allocationId} empty={group.empty}>
-                        {(item) => <AllocationCard allocation={item} run={run} />}
+                        {(item) => (
+                          <AllocationCard
+                            allocation={item}
+                            matchSource={matchSources.get(item.donationId)}
+                            run={run}
+                          />
+                        )}
                       </CardList>
                     </section>
                   )

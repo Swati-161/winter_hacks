@@ -7,6 +7,7 @@ import type {
   Donation,
   EstimateResponse,
   NgoSelf,
+  ParseDonationResponse,
   Persona,
   Stats,
   Volunteer,
@@ -39,7 +40,7 @@ export const config: AppConfig = {
   ],
   demoMode: true,
   mapsEnabled: false,
-  aiParseEnabled: false,
+  aiParseEnabled: true,
   uploadsEnabled: false,
 }
 
@@ -68,6 +69,32 @@ export const estimate: EstimateResponse = {
     noShowWasteRate: 0.8,
     totalPlatesPrepared: 480,
   },
+}
+
+/** A fixed example: it does not react to the pasted text. */
+export const parsedDonation: ParseDonationResponse = {
+  source: 'bedrock',
+  extracted: {
+    donorName: 'Sharma wedding',
+    eventType: 'wedding',
+    foodItems: [
+      { name: 'dal makhani', isVeg: true },
+      { name: 'jeera rice', isVeg: true },
+    ],
+    plates: 80,
+    category: 'cooked',
+    cookedAt: minutesFromLoad(-35),
+    expiryDate: null,
+    storageCondition: null,
+    handlingHistory: null,
+    addressText: 'Sector 18 Noida',
+    lat: null,
+    lng: null,
+  },
+  fieldConfidence: { plates: 'high', cookedAt: 'low', storageCondition: 'missing', lat: 'missing' },
+  unconfirmedFields: ['cookedAt', 'storageCondition', 'lat', 'lng'],
+  warnings: ['Images and text cannot certify food safety.'],
+  fallbackMessage: null,
 }
 
 export const donation: Donation = {

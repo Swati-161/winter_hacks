@@ -4,11 +4,30 @@ import { cn } from '../../lib/cn'
 const control =
   'block min-h-11 w-full min-w-0 rounded-xl border border-muted/50 bg-white px-3 py-2 text-base font-normal text-ink'
 
-/** A label wrapped around one control. */
-export function Field({ label, hint, className, children }: { label: string; hint?: ReactNode; className?: string; children: ReactNode }) {
+const checkStyle = 'rounded-xl bg-marigold-soft p-2 outline-2 outline-marigold'
+
+const CheckNote = () => <span className="ml-2 text-sm font-semibold text-maroon">Please check</span>
+
+/** A label wrapped around one control. `check` highlights a value the AI was not sure of. */
+export function Field({
+  label,
+  hint,
+  check,
+  className,
+  children,
+}: {
+  label: string
+  hint?: ReactNode
+  check?: boolean
+  className?: string
+  children: ReactNode
+}) {
   return (
-    <label className={cn('block font-medium', className)}>
-      <span className="mb-1 block">{label}</span>
+    <label className={cn('block font-medium', check && checkStyle, className)}>
+      <span className="mb-1 block">
+        {label}
+        {check && <CheckNote />}
+      </span>
       {children}
       {hint && <span className="mt-1 block text-sm font-normal text-muted">{hint}</span>}
     </label>
@@ -36,6 +55,7 @@ export function Choice<T extends string | boolean>({
   options,
   onChange,
   required,
+  check,
 }: {
   label: string
   hideLabel?: boolean
@@ -44,11 +64,15 @@ export function Choice<T extends string | boolean>({
   options: { value: T; label: string }[]
   onChange: (value: T) => void
   required?: boolean
+  check?: boolean
 }) {
   return (
-    <fieldset className="min-w-0">
-      <legend className={hideLabel ? 'sr-only' : 'font-medium'}>{label}</legend>
-      <div className={cn('flex gap-2', !hideLabel && 'mt-1')}>
+    <fieldset className={cn('min-w-0', check && checkStyle)}>
+      <legend className={hideLabel ? 'sr-only' : cn('font-medium', check && 'float-left mb-1 w-full')}>
+        {label}
+        {check && <CheckNote />}
+      </legend>
+      <div className={cn('clear-both flex gap-2', !hideLabel && 'mt-1')}>
         {options.map((option) => (
           <label
             key={String(option.value)}

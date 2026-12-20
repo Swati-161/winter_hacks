@@ -6,11 +6,14 @@ import { Card } from './ui/card'
 /** Loads data and shows the loading, error and "not available yet" states around it. */
 export function ApiView<T>({
   load,
+  skeleton,
   pollSeconds,
   notFound,
   children,
 }: {
   load: () => Promise<T>
+  /** Shown until the first response. */
+  skeleton: ReactNode
   /** Refresh this often while the tab is visible. */
   pollSeconds?: number
   /** Shown on 404 instead of the "not available yet" card. */
@@ -19,13 +22,7 @@ export function ApiView<T>({
 }) {
   const { state, retry, refresh } = useApi(load, pollSeconds)
 
-  if (state.status === 'loading') {
-    return (
-      <p role="status" className="py-8 text-center text-muted">
-        Loading…
-      </p>
-    )
-  }
+  if (state.status === 'loading') return skeleton
   if (state.status === 'unavailable') {
     if (notFound) return notFound
     return (

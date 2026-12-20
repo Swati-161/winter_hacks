@@ -1,15 +1,17 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { createDonation, type EventType, type StorageCondition } from '../api'
+import { createDonation, type EventType, type ParseDonationResponse, type StorageCondition } from '../api'
 import { useApp } from '../app/AppContext'
+import { useToast } from '../app/ToastContext'
 import { Estimator } from '../components/Estimator'
 import { FoodItemFields } from '../components/FoodItemFields'
 import { LocationFields } from '../components/LocationFields'
 import { Page } from '../components/Page'
+import { QuickPost } from '../components/QuickPost'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Choice, Field, Input, Select, Textarea } from '../components/ui/field'
-import { initialValues, needsReview, storageOptions, toRequest, type DonationFormValues } from '../lib/donationForm'
+import { applyExtracted, initialValues, needsReview, storageOptions, toRequest, type DonationFormValues } from '../lib/donationForm'
 import { humanize, toLocalInput } from '../lib/format'
 import { errorMessage } from '../lib/useApi'
 import { useIdempotencyKey } from '../lib/useIdempotencyKey'
@@ -18,6 +20,9 @@ const yesNo = [
   { value: true, label: 'Yes' },
   { value: false, label: 'No' },
 ]
+
+/** Questions that depend on the category. Switching puts other ones on screen, so old highlights go. */
+const categoryFields = ['storageCondition', 'cookedAt', 'keptCovered', 'expiryDate', 'packageIntact']
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -31,12 +36,30 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function NewDonationPage() {
   const { config, persona } = useApp()
   const navigate = useNavigate()
-  const [values, setValues] = useState(() => initialValues(config, persona))
+  // `check` has the fields the AI was not sure of. Editing one clears it; the rest need the donor's
+  // confirmation. One state, so a reply from the AI is applied to the form as it is by then.
+  const [{ values, check }, setForm] = useState(() => ({
+    values: initialValues(config, persona),
+    check: new Set<string>() as ReadonlySet<string>,
+  }))
+  const [checked, setChecked] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { showError, clearToasts } = useToast()
   const idempotencyKey = useIdempotencyKey()
 
-  const set = (change: Partial<DonationFormValues>) => setValues((previous) => ({ ...previous, ...change }))
+  const set = (change: Partial<DonationFormValues>) =>
+    setForm((previous) => {
+      const cleared = [...Object.keys(change), ...('category' in change ? categoryFields : [])]
+      return {
+        values: { ...previous.values, ...change },
+        check: new Set([...previous.check].filter((field) => !cleared.includes(field))),
+      }
+    })
+
+  const fillIn = (response: ParseDonationResponse) => {
+    setForm((previous) => applyExtracted(config, previous.values, response))
+    setChecked(false)
+  }
   const cooked = values.category === 'cooked'
   // Refreshed when a date field is opened, so the limit isn't stuck at page load.
   const [nowLocal, setNowLocal] = useState(() => toLocalInput(new Date()))
@@ -46,7 +69,7 @@ export function NewDonationPage() {
     event.preventDefault()
     if (submitting) return
     setSubmitting(true)
-    setError(null)
+    clearToasts()
     try {
       const request = toRequest(values)
       const response = await createDonation(request, idempotencyKey('create', request))
@@ -55,7 +78,7 @@ export function NewDonationPage() {
         state: { reviewReasons: response.reviewReasons },
       })
     } catch (problem) {
-      setError(errorMessage(problem))
+      showError(errorMessage(problem))
       setSubmitting(false)
     }
   }
@@ -63,6 +86,7 @@ export function NewDonationPage() {
   return (
     <Page title="Donate surplus food" intro="Tell us what is left and we will offer it to nearby NGOs.">
       <div className="mx-auto grid max-w-2xl gap-4">
+        {config.aiParseEnabled && <QuickPost onExtracted={fillIn} />}
         <Estimator
           eventType={values.eventType}
           onEventTypeChange={(eventType) => set({ eventType })}
@@ -70,10 +94,10 @@ export function NewDonationPage() {
         />
         <form onSubmit={submit} className="grid gap-4">
           <Section title="The food">
-            <Field label="Donor name">
+            <Field label="Donor name" check={check.has('donorName')}>
               <Input required value={values.donorName} onChange={(event) => set({ donorName: event.target.value })} />
             </Field>
-            <Field label="Type of event">
+            <Field label="Type of event" check={check.has('eventType')}>
               <Select
                 value={values.eventType}
                 onChange={(event) => set({ eventType: event.target.value as EventType })}
@@ -85,8 +109,12 @@ export function NewDonationPage() {
                 ))}
               </Select>
             </Field>
-            <FoodItemFields items={values.foodItems} onChange={(foodItems) => set({ foodItems })} />
-            <Field label="Plates">
+            <FoodItemFields
+              items={values.foodItems}
+              check={check.has('foodItems')}
+              onChange={(foodItems) => set({ foodItems })}
+            />
+            <Field label="Plates" check={check.has('plates')}>
               <Input
                 type="number"
                 inputMode="numeric"
@@ -104,6 +132,7 @@ export function NewDonationPage() {
               <Choice
                 label="Category"
                 name="category"
+                check={check.has('category')}
                 required
                 value={values.category}
                 options={[
@@ -114,7 +143,7 @@ export function NewDonationPage() {
               />
               <p className="mt-1 text-sm text-muted">Have both? Post them as two donations.</p>
             </div>
-            <Field label="How is it stored?">
+            <Field label="How is it stored?" check={check.has('storageCondition')}>
               <Select
                 required
                 value={values.storageCondition}
@@ -130,7 +159,7 @@ export function NewDonationPage() {
             </Field>
             {cooked ? (
               <>
-                <Field label="Cooked at">
+                <Field label="Cooked at" check={check.has('cookedAt')}>
                   <Input
                     type="datetime-local"
                     required
@@ -143,6 +172,7 @@ export function NewDonationPage() {
                 <Choice
                   label="Has it been kept covered?"
                   name="keptCovered"
+                  check={check.has('keptCovered')}
                   required
                   value={values.keptCovered}
                   options={yesNo}
@@ -166,7 +196,7 @@ export function NewDonationPage() {
               </>
             ) : (
               <>
-                <Field label="Expiry date and time">
+                <Field label="Expiry date and time" check={check.has('expiryDate')}>
                   <Input
                     type="datetime-local"
                     required
@@ -179,6 +209,7 @@ export function NewDonationPage() {
                 <Choice
                   label="Is all packaging intact?"
                   name="packageIntact"
+                  check={check.has('packageIntact')}
                   required
                   value={values.packageIntact}
                   options={yesNo}
@@ -197,8 +228,21 @@ export function NewDonationPage() {
           </Section>
 
           <Section title="Pickup">
-            <LocationFields value={values} onChange={set} />
+            <LocationFields value={values} check={check} onChange={set} />
           </Section>
+
+          {check.size > 0 && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-marigold bg-marigold-soft p-4">
+              <input
+                type="checkbox"
+                required
+                checked={checked}
+                onChange={(event) => setChecked(event.target.checked)}
+                className="mt-0.5 size-6 shrink-0 accent-leaf"
+              />
+              I have checked the highlighted fields.
+            </label>
+          )}
 
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-card p-4">
             <input
@@ -211,11 +255,6 @@ export function NewDonationPage() {
             I confirm this is untouched surplus, not food left on plates.
           </label>
 
-          {error && (
-            <p role="alert" className="rounded-xl bg-rose-soft px-3 py-2 break-words">
-              {error}
-            </p>
-          )}
           <Button type="submit" disabled={submitting} className="min-h-13 text-lg">
             {submitting ? 'Finding NGOs…' : 'Post donation'}
           </Button>

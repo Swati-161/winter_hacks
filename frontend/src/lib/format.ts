@@ -6,7 +6,11 @@ export function humanize(value: string): string {
 
 const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 
-export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
+/** Intl throws on a bad date, which would take the whole page down. */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? 'unknown time' : dateTime.format(date)
+}
 
 /** Milliseconds as "2 h 05 min 09 s" */
 export function formatDuration(ms: number): string {

@@ -417,3 +417,35 @@ export interface AgentEvent {
   outcome: string;
   correlationId: string | null;
 }
+
+/** §11.1 */
+export interface ParseDonationRequest {
+  text?: string;
+  imageKey?: string | null;
+}
+
+export type ExtractedDonation = Pick<
+  CreateDonationRequest,
+  | "donorName"
+  | "eventType"
+  | "foodItems"
+  | "plates"
+  | "category"
+  | "cookedAt"
+  | "expiryDate"
+  | "storageCondition"
+  | "handlingHistory"
+  | "addressText"
+  | "lat"
+  | "lng"
+>;
+
+/** §11.1: on a fallback, `extracted` is empty and `fallbackMessage` is set. */
+export interface ParseDonationResponse {
+  source: "bedrock" | "fallback";
+  extracted: { [K in keyof ExtractedDonation]?: ExtractedDonation[K] | null };
+  fieldConfidence: Partial<Record<keyof ExtractedDonation, "high" | "medium" | "low" | "missing">>;
+  unconfirmedFields: (keyof ExtractedDonation)[];
+  warnings: string[];
+  fallbackMessage: string | null;
+}

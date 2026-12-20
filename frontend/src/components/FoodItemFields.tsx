@@ -1,17 +1,30 @@
+import { cn } from '../lib/cn'
 import type { DonationFormValues } from '../lib/donationForm'
 import { Button } from './ui/button'
 import { Choice, Input } from './ui/field'
 
 type Items = DonationFormValues['foodItems']
 
-export function FoodItemFields({ items, onChange }: { items: Items; onChange: (items: Items) => void }) {
+export function FoodItemFields({
+  items,
+  check,
+  onChange,
+}: {
+  items: Items
+  /** The AI was not sure of these. */
+  check: boolean
+  onChange: (items: Items) => void
+}) {
   const update = (key: number, change: Partial<Items[number]>) =>
     onChange(items.map((item) => (item.key === key ? { ...item, ...change } : item)))
 
   return (
-    <fieldset className="min-w-0">
-      <legend className="font-medium">Food items</legend>
-      <ul className="mt-1 grid gap-3">
+    <fieldset className={cn('min-w-0', check && 'rounded-xl bg-marigold-soft p-2 outline-2 outline-marigold')}>
+      <legend className={cn('font-medium', check && 'float-left mb-1 w-full')}>
+        Food items
+        {check && <span className="ml-2 text-sm font-semibold text-maroon">Please check</span>}
+      </legend>
+      <ul className="clear-both mt-1 grid gap-3">
         {items.map((item, index) => (
           <li key={item.key} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[1fr_14rem_auto]">
             <Input

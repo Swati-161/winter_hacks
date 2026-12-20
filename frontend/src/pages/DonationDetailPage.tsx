@@ -6,7 +6,9 @@ import { ApiView } from '../components/ApiView'
 import { Countdown } from '../components/Countdown'
 import { Deadline } from '../components/Deadline'
 import { FoodBadges } from '../components/FoodBadges'
+import { MatchSourceBadge } from '../components/MatchSourceBadge'
 import { CardList } from '../components/Page'
+import { DetailSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
 import { StatusStepper } from '../components/StatusStepper'
 import { Card } from '../components/ui/card'
@@ -50,6 +52,7 @@ function Detail({ donation, reviewReasons }: { donation: Donation; reviewReasons
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold text-maroon md:text-3xl">{donation.donorName}</h1>
         <StatusBadge status={donation.status} />
+        {donation.allocations.length > 0 && <MatchSourceBadge source={donation.matchSource} />}
       </div>
 
       <Card className="grid gap-4">
@@ -135,6 +138,7 @@ export function DonationDetailPage() {
       <ApiView
         key={donationId}
         load={load}
+        skeleton={<DetailSkeleton />}
         pollSeconds={config.pollSeconds}
         notFound={<Card>This donation doesn't exist, or it belongs to another donor.</Card>}
       >

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getConfig, getDemoPersonas, setActivePersona, type AppConfig, type Persona } from '../api'
+import { ProfileSkeleton } from '../components/Skeleton'
 import { Button } from '../components/ui/button'
 import { loadPersonaId, savePersonaId } from '../lib/storage'
 import { AppContext } from './AppContext'
@@ -67,9 +68,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           </Button>
         </div>
       ) : (
-        <p role="status" className="text-muted">
-          Loading…
-        </p>
+        <div className="w-full text-left">
+          <ProfileSkeleton />
+        </div>
       )}
     </main>
   )

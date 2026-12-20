@@ -5,6 +5,7 @@ import { ApiView } from '../components/ApiView'
 import { Countdown } from '../components/Countdown'
 import { Deadline } from '../components/Deadline'
 import { CardList, Page } from '../components/Page'
+import { ListSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
 import { buttonClass } from '../components/ui/buttonClass'
 import { isClosed } from '../lib/donationStatus'
@@ -20,10 +21,10 @@ export function DonorPage() {
       <Link to="/donor/new" className={buttonClass('primary', 'mb-4 w-full sm:w-auto')}>
         Donate surplus food
       </Link>
-      <ApiView load={load} pollSeconds={config.pollSeconds}>
+      <ApiView load={load} skeleton={<ListSkeleton />} pollSeconds={config.pollSeconds}>
         {({ items, nextCursor }) => (
           <>
-            <CardList items={items} itemKey={(item) => item.donationId} empty="You have no donations yet.">
+            <CardList items={items} itemKey={(item) => item.donationId} empty="No donations yet. Post your surplus food and follow it here.">
               {(item) => (
                 <div className="grid gap-2">
                   <div className="flex items-start justify-between gap-2">

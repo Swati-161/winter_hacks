@@ -23,7 +23,7 @@ export function CardList<T>({
   empty: string
   children: (item: T) => ReactNode
 }) {
-  if (items.length === 0) return <Card className="text-muted">{empty}</Card>
+  if (items.length === 0) return <Card className="border-dashed py-8 text-center text-muted">{empty}</Card>
   return (
     <ul className="grid gap-3 md:grid-cols-2">
       {items.map((item) => (

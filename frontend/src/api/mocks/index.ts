@@ -186,6 +186,7 @@ export async function mockRequest(req: ApiRequest, persona: Persona | null): Pro
 
   if (req.method === 'GET') return handleGet(persona, req.path, req.query ?? {})
   if (req.method === 'POST' && req.path === '/estimate') return fixtures.estimate
+  if (req.method === 'POST' && req.path === '/ai/parse-donation') return fixtures.parsedDonation
   if (req.method === 'POST' && req.path === '/donations') {
     return createDonation(persona, req.body as CreateDonationRequest)
   }

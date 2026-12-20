@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { listNotifications, markNotificationRead } from '../api'
 import { useApp } from '../app/AppContext'
+import { useToast } from '../app/ToastContext'
 import { cn } from '../lib/cn'
 import { formatDateTime } from '../lib/format'
 import { errorMessage, useApi } from '../lib/useApi'
@@ -12,7 +13,7 @@ export function NotificationBell() {
   const { config } = useApp()
   const { state, refresh } = useApi(load, config.pollSeconds)
   const [open, setOpen] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { showError, clearToasts } = useToast()
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
 
@@ -38,11 +39,11 @@ export function NotificationBell() {
   const { items, unreadCount } = state.data
 
   const markRead = async (notificationId: string) => {
-    setError(null)
+    clearToasts()
     try {
       await markNotificationRead(notificationId)
     } catch (problem) {
-      setError(errorMessage(problem))
+      showError(errorMessage(problem))
     }
     refresh()
   }
@@ -72,11 +73,6 @@ export function NotificationBell() {
           aria-label="Notifications"
           className="fixed inset-x-3 top-20 max-h-[70dvh] overflow-y-auto rounded-2xl border border-line bg-card text-ink shadow-lg sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-96"
         >
-          {error && (
-            <p role="alert" className="bg-rose-soft px-4 py-2 break-words">
-              {error}
-            </p>
-          )}
           {items.length === 0 && <p className="p-4 text-muted">No notifications yet.</p>}
           <ul className="divide-y divide-line">
             {items.map((item) => {

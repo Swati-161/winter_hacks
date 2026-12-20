@@ -19,6 +19,8 @@ import type {
   Ngo,
   NgoSelf,
   NotificationsResponse,
+  ParseDonationRequest,
+  ParseDonationResponse,
   PatchNgoRequest,
   PatchVolunteerRequest,
   Persona,
@@ -51,6 +53,10 @@ export const estimateSurplus = (body: EstimateRequest) =>
 
 export const createDonation = (body: CreateDonationRequest, idempotencyKey = newKey()) =>
   request<CreateDonationResponse>({ method: 'POST', path: '/donations', body, idempotencyKey })
+
+/** Only when `/config` says `aiParseEnabled`. A failed read is still a 200, with `source: "fallback"`. */
+export const parseDonation = (body: ParseDonationRequest) =>
+  request<ParseDonationResponse>({ method: 'POST', path: '/ai/parse-donation', body })
 
 export const listDonations = (query: PageQuery & { status?: DonationStatus } = {}) =>
   request<TimedListResponse<Donation>>({ method: 'GET', path: '/donations', query: { ...query } })

@@ -2,8 +2,8 @@ import { listAllocations, listMyTasks, pickupAllocation, volunteerAcceptTask, ty
 import { useApp } from '../app/AppContext'
 import { ApiView } from '../components/ApiView'
 import { Countdown } from '../components/Countdown'
-import { ErrorBar } from '../components/ErrorBar'
 import { CardList, Page } from '../components/Page'
+import { ListSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
 import { Button } from '../components/ui/button'
 import { buttonClass } from '../components/ui/buttonClass'
@@ -97,14 +97,13 @@ function TaskCard({ task, serverTime, run }: { task: VolunteerTask; serverTime: 
 
 export function VolunteerPage() {
   const { config } = useApp()
-  const { error, clearError, runWith } = useActionRunner()
+  const runWith = useActionRunner()
 
   return (
     <Page title="My pickups" intro="Collect food from donors and take it to NGOs.">
       <VolunteerProfile />
-      <ErrorBar message={error} onDismiss={clearError} />
       <div className="mt-6">
-        <ApiView load={load} pollSeconds={config.pollSeconds}>
+        <ApiView load={load} skeleton={<ListSkeleton />} pollSeconds={config.pollSeconds}>
           {({ tasks, serverTime }, refresh) => {
             const run = runWith(refresh)
             const current = tasks.filter((task) => isCurrent(task, serverTime))

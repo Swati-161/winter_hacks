@@ -1,12 +1,14 @@
 import { useNavigate } from 'react-router-dom'
 import type { Role } from '../api'
 import { useApp } from '../app/AppContext'
+import { useToast } from '../app/ToastContext'
 import { homeByRole, roleLabels } from '../app/roles'
 
 const roles: Role[] = ['donor', 'ngo', 'volunteer', 'admin']
 
 export function PersonaSwitcher() {
   const { personas, persona, setPersona } = useApp()
+  const { clearToasts } = useToast()
   const navigate = useNavigate()
 
   return (
@@ -16,6 +18,7 @@ export function PersonaSwitcher() {
       onChange={(event) => {
         const next = personas.find((item) => item.userId === event.target.value)
         if (!next) return
+        clearToasts()
         setPersona(next)
         void navigate(homeByRole[next.role])
       }}

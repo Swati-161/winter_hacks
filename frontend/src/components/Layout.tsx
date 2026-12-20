@@ -1,14 +1,16 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { USE_MOCKS } from '../api'
 import { useApp } from '../app/AppContext'
 import { navItems } from '../app/roles'
 import { cn } from '../lib/cn'
+import { ErrorBoundary } from './ErrorBoundary'
 import { NotificationBell } from './NotificationBell'
 import { PersonaSwitcher } from './PersonaSwitcher'
 import { Badge } from './ui/badge'
 
 export function Layout() {
   const { persona } = useApp()
+  const { pathname } = useLocation()
 
   return (
     <>
@@ -51,7 +53,9 @@ export function Layout() {
       </header>
       {/* Keyed by persona: switching remounts the page, so no one sees another persona's data. */}
       <main key={persona.userId} className="mx-auto max-w-5xl px-4 pt-4 pb-28 md:pb-12">
-        <Outlet />
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </>
   )
