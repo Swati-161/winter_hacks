@@ -1,11 +1,31 @@
 import type { ReactNode } from 'react'
+import { cn } from '../lib/cn'
 import { Card } from './ui/card'
+import { Eyebrow } from './ui/eyebrow'
 
-export function Page({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
+export function Page({
+  eyebrow,
+  title,
+  intro,
+  centered,
+  children,
+}: {
+  eyebrow: string
+  title: string
+  intro: string
+  /** For landing-type pages. Work pages stay left-aligned. */
+  centered?: boolean
+  children: ReactNode
+}) {
   return (
     <>
-      <h1 className="text-2xl font-bold text-maroon md:text-3xl">{title}</h1>
-      <p className="mt-1 mb-5 text-muted">{intro}</p>
+      <div className={cn('mb-8', centered && 'text-center')}>
+        <Eyebrow>{eyebrow}</Eyebrow>
+        <h1 className={cn('text-4xl leading-tight font-extrabold md:text-5xl', centered && 'mx-auto max-w-2xl text-balance')}>
+          {title}
+        </h1>
+        <p className="mt-3 text-muted md:text-lg">{intro}</p>
+      </div>
       {children}
     </>
   )
@@ -23,9 +43,9 @@ export function CardList<T>({
   empty: string
   children: (item: T) => ReactNode
 }) {
-  if (items.length === 0) return <Card className="border-dashed py-8 text-center text-muted">{empty}</Card>
+  if (items.length === 0) return <Card className="border-dashed text-center text-muted">{empty}</Card>
   return (
-    <ul className="grid gap-3 md:grid-cols-2">
+    <ul className="grid gap-4 md:grid-cols-2">
       {items.map((item) => (
         <li key={itemKey(item)}>
           <Card className="h-full">{children(item)}</Card>

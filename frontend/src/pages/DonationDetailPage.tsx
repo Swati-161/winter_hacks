@@ -12,6 +12,7 @@ import { DetailSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
 import { StatusStepper } from '../components/StatusStepper'
 import { Card } from '../components/ui/card'
+import { Eyebrow } from '../components/ui/eyebrow'
 import { isClosed, statusMessage } from '../lib/donationStatus'
 import { formatDateTime, humanize } from '../lib/format'
 import { volunteerName } from '../lib/volunteers'
@@ -23,7 +24,7 @@ function AllocationCard({ allocation, donation }: { allocation: AllocationSummar
   return (
     <>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="font-semibold">{allocation.ngoName}</h3>
+        <h3 className="text-lg font-bold">{allocation.ngoName}</h3>
         <StatusBadge status={allocation.status} />
       </div>
       <p className="mt-1">
@@ -49,10 +50,13 @@ function Detail({ donation, reviewReasons }: { donation: Donation; reviewReasons
 
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-bold text-maroon md:text-3xl">{donation.donorName}</h1>
-        <StatusBadge status={donation.status} />
-        {donation.allocations.length > 0 && <MatchSourceBadge source={donation.matchSource} />}
+      <div>
+        <Eyebrow>Donation</Eyebrow>
+        <h1 className="text-4xl leading-tight font-extrabold break-words md:text-5xl">{donation.donorName}</h1>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <StatusBadge status={donation.status} />
+          {donation.allocations.length > 0 && <MatchSourceBadge source={donation.matchSource} />}
+        </div>
       </div>
 
       <Card className="grid gap-4">
@@ -73,7 +77,7 @@ function Detail({ donation, reviewReasons }: { donation: Donation; reviewReasons
       </Card>
 
       <Card>
-        <h2 className="mb-2 font-bold text-maroon">{donation.plates} plates</h2>
+        <h2 className="mb-3 text-xl font-bold">{donation.plates} plates</h2>
         <FoodBadges items={donation.foodItems} />
         <p className="mt-2 text-sm text-muted">
           {humanize(donation.category)}
@@ -83,7 +87,7 @@ function Detail({ donation, reviewReasons }: { donation: Donation; reviewReasons
       </Card>
 
       <section>
-        <h2 className="mb-3 text-lg font-bold text-maroon">NGOs</h2>
+        <h2 className="mt-4 mb-4 text-2xl font-bold">NGOs</h2>
         {donation.matchReason && (
           <p className="mb-3">
             <strong>Why this match:</strong> {donation.matchReason}
@@ -101,12 +105,12 @@ function Detail({ donation, reviewReasons }: { donation: Donation; reviewReasons
       {log.length > 0 && (
         <Card>
           <details>
-            <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-maroon">
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
               Agent log ({log.length})
             </summary>
             <ol className="mt-2 grid gap-3">
               {log.map((entry, index) => (
-                <li key={index} className="border-l-4 border-marigold pl-3">
+                <li key={index} className="border-l-4 border-green pl-3">
                   <p className="font-medium">
                     {humanize(entry.action)}
                     {ngoName(entry.ngoId) && `: ${ngoName(entry.ngoId)}`}
@@ -132,7 +136,7 @@ export function DonationDetailPage() {
 
   return (
     <>
-      <Link to="/donor" className="mb-2 inline-flex min-h-11 items-center font-semibold text-maroon underline">
+      <Link to="/donor" className="mb-2 inline-flex min-h-11 items-center font-semibold underline">
         Back to my donations
       </Link>
       <ApiView

@@ -2,20 +2,20 @@ import { humanize } from '../lib/format'
 import { Badge, type BadgeTone } from './ui/badge'
 
 const toneByStatus: Record<string, BadgeTone> = {
-  matched: 'marigold',
-  partially_matched: 'marigold',
-  assigned: 'marigold',
-  accepted: 'leaf',
-  in_transit: 'leaf',
-  picked_up: 'leaf',
-  partially_delivered: 'leaf',
-  delivered: 'leaf',
-  needs_review: 'rose',
-  unmatched: 'rose',
-  rejected: 'rose',
-  timed_out: 'rose',
-  expired: 'rose',
-  cancelled: 'rose',
+  matched: 'neutral',
+  partially_matched: 'neutral',
+  assigned: 'neutral',
+  accepted: 'green',
+  in_transit: 'green',
+  picked_up: 'green',
+  partially_delivered: 'green',
+  delivered: 'green',
+  needs_review: 'danger',
+  unmatched: 'danger',
+  rejected: 'danger',
+  timed_out: 'danger',
+  expired: 'danger',
+  cancelled: 'danger',
 }
 
 export function StatusBadge({ status }: { status: string }) {

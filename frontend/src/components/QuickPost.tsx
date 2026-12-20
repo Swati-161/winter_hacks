@@ -35,7 +35,7 @@ export function QuickPost({ onExtracted }: { onExtracted: (response: ParseDonati
   return (
     <Card>
       <form onSubmit={parse} className="grid gap-3">
-        <h2 className="text-lg font-bold text-maroon">Quick post with AI</h2>
+        <h2 className="text-xl font-bold">Quick post with AI</h2>
         <Field label="Describe the surplus food" hint="We fill in the form below. Nothing is posted until you check it and post it.">
           <Textarea
             rows={3}
@@ -50,7 +50,7 @@ export function QuickPost({ onExtracted }: { onExtracted: (response: ParseDonati
         </Button>
         <div role="status">
           {result && (
-            <div className="rounded-xl bg-marigold-soft px-3 py-2">
+            <div className="rounded-2xl bg-surface-alt px-4 py-3">
               <p>
                 {result.source === 'fallback'
                   ? (result.fallbackMessage ?? "Couldn't read that automatically. Please fill in the details.")

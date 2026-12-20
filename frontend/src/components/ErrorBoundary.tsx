@@ -13,8 +13,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <Card role="alert" className="mx-auto my-6 max-w-md bg-rose-soft">
-        <h1 className="text-xl font-bold text-maroon">This page stopped working</h1>
+      <Card role="alert" className="mx-auto my-6 max-w-md bg-danger-soft">
+        <h1 className="text-xl font-bold">This page stopped working</h1>
         <p className="mt-1">Reload to try again. Donations you already posted are saved.</p>
         <Button className="mt-3" onClick={() => window.location.reload()}>
           Reload

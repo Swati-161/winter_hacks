@@ -22,7 +22,7 @@ export function PersonaSwitcher() {
         setPersona(next)
         void navigate(homeByRole[next.role])
       }}
-      className="min-h-11 w-full min-w-0 max-w-60 cursor-pointer truncate rounded-xl border border-marigold bg-cream px-3 text-base font-medium text-ink"
+      className="min-h-11 w-full min-w-0 max-w-60 cursor-pointer truncate rounded-full border border-control bg-transparent pr-10 pl-4 text-base font-medium text-ink"
     >
       {roles.map((role) => {
         const options = personas.filter((item) => item.role === role)

@@ -24,7 +24,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={message}
             role="alert"
-            className="pointer-events-auto flex items-center justify-between gap-3 rounded-xl border border-maroon bg-rose-soft px-3 py-2 shadow-lg"
+            className="pointer-events-auto flex items-center justify-between gap-3 rounded-3xl border border-danger bg-danger-soft px-4 py-3 shadow-lg"
           >
             <p className="min-w-0 break-words">{message}</p>
             <Button

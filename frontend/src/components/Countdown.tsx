@@ -18,11 +18,11 @@ export function Countdown({
   const alert = remaining <= config.warningMinutes * 60_000
 
   return (
-    <div className={cn('rounded-xl px-3 py-2', alert ? 'bg-maroon text-white' : 'bg-marigold-soft')}>
+    <div className={cn('rounded-2xl px-4 py-3', alert ? 'bg-marigold' : 'bg-surface-alt')}>
       <p className="text-sm">
         {label}: <time dateTime={safeUntil}>{formatDateTime(safeUntil)}</time>
       </p>
-      <p role="timer" className="text-xl font-bold tabular-nums">
+      <p role="timer" className="font-heading text-2xl font-bold tabular-nums">
         {remaining > 0 ? `${formatDuration(remaining)} left` : 'Deadline passed'}
       </p>
     </div>

@@ -7,6 +7,7 @@ import { Deadline } from '../components/Deadline'
 import { CardList, Page } from '../components/Page'
 import { ListSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
+import { Arrow } from '../components/ui/arrow'
 import { buttonClass } from '../components/ui/buttonClass'
 import { isClosed } from '../lib/donationStatus'
 
@@ -17,8 +18,8 @@ const load = () => listDonations({ limit: LIMIT })
 export function DonorPage() {
   const { config } = useApp()
   return (
-    <Page title="My donations" intro="Surplus food you have offered, and where it is going.">
-      <Link to="/donor/new" className={buttonClass('primary', 'mb-4 w-full sm:w-auto')}>
+    <Page eyebrow="Donor" title="My donations" intro="Surplus food you have offered, and where it is going.">
+      <Link to="/donor/new" className={buttonClass('primary', 'mb-6 w-full sm:w-auto')}>
         Donate surplus food
       </Link>
       <ApiView load={load} skeleton={<ListSkeleton />} pollSeconds={config.pollSeconds}>
@@ -28,12 +29,15 @@ export function DonorPage() {
               {(item) => (
                 <div className="grid gap-2">
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="font-semibold">
+                    <h2 className="text-lg font-bold">
                       <Link
                         to={`/donor/donations/${encodeURIComponent(item.donationId)}`}
-                        className="inline-flex min-h-11 items-center underline"
+                        className="inline-flex min-h-11 items-center gap-3 hover:underline"
                       >
                         {item.donorName}
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line">
+                          <Arrow />
+                        </span>
                       </Link>
                     </h2>
                     <StatusBadge status={item.status} />

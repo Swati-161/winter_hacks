@@ -10,6 +10,7 @@ import { NgoProfile } from '../components/NgoProfile'
 import { CardList, Page } from '../components/Page'
 import { ListSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
+import { Arrow } from '../components/ui/arrow'
 import { buttonClass } from '../components/ui/buttonClass'
 import { formatDateTime } from '../lib/format'
 import { directionsUrl } from '../lib/maps'
@@ -62,7 +63,7 @@ function AllocationCard({
   return (
     <div className="grid gap-2">
       <div className="flex items-start justify-between gap-2">
-        <h3 className="font-semibold">{donation.donorName}</h3>
+        <h3 className="text-lg font-bold">{donation.donorName}</h3>
         <StatusBadge status={status} />
       </div>
       <FoodBadges items={donation.foodItems} />
@@ -108,6 +109,7 @@ function AllocationCard({
               className={buttonClass('outline')}
             >
               Directions to pickup
+              <Arrow />
             </a>
           )}
           {status === 'accepted' && !volunteer && <SelfPickupAction allocation={allocation} run={run} />}
@@ -131,20 +133,20 @@ export function NgoPage() {
   const runWith = useActionRunner()
 
   return (
-    <Page title="NGO inbox" intro="Food offered to your kitchen.">
+    <Page eyebrow="NGO" title="NGO inbox" intro="Food offered to your kitchen.">
       {persona.ngoId && <NgoProfile ngoId={persona.ngoId} />}
 
-      <div className="mt-6">
+      <div className="mt-10">
         <ApiView load={load} skeleton={<ListSkeleton />} pollSeconds={config.pollSeconds}>
           {({ items, nextCursor, matchSources }, refresh) => {
             const run = runWith(refresh)
             return (
-              <div className="grid gap-6">
+              <div className="grid gap-10">
                 {groups.map((group) => {
                   const members = items.filter((item) => group.statuses.includes(item.status))
                   return (
                     <section key={group.title}>
-                      <h2 className="mb-3 text-lg font-bold text-maroon">
+                      <h2 className="mb-4 text-2xl font-bold">
                         {group.title} ({members.length})
                       </h2>
                       <CardList items={members} itemKey={(item) => item.allocationId} empty={group.empty}>

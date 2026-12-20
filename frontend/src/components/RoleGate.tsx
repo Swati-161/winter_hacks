@@ -13,7 +13,7 @@ export function RoleGate({ role, children }: { role: Role; children: ReactNode }
   const suggestion = personas.find((item) => item.role === role)
   return (
     <Card>
-      <h1 className="text-xl font-bold text-maroon">{roleLabels[role]} view</h1>
+      <h1 className="text-2xl font-bold">{roleLabels[role]} view</h1>
       <p className="mt-1">
         You are viewing as {persona.displayName}. Switch to a {roleLabels[role]} persona to see this page.
       </p>

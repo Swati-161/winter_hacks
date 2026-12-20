@@ -2,11 +2,11 @@ import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 
 const control =
-  'block min-h-11 w-full min-w-0 rounded-xl border border-muted/50 bg-white px-3 py-2 text-base font-normal text-ink'
+  'block min-h-11 w-full min-w-0 rounded-2xl border border-control bg-card px-4 py-2 text-base font-normal text-ink'
 
-const checkStyle = 'rounded-xl bg-marigold-soft p-2 outline-2 outline-marigold'
+const checkStyle = 'rounded-2xl bg-tag p-3 outline-2 outline-green-strong'
 
-const CheckNote = () => <span className="ml-2 text-sm font-semibold text-maroon">Please check</span>
+const CheckNote = () => <span className="ml-2 text-sm font-semibold text-tag-ink">Please check</span>
 
 /** A label wrapped around one control. `check` highlights a value the AI was not sure of. */
 export function Field({
@@ -43,7 +43,7 @@ export const Textarea = ({ className, ...props }: ComponentProps<'textarea'>) =>
 )
 
 export const Select = ({ className, ...props }: ComponentProps<'select'>) => (
-  <select className={cn(control, 'cursor-pointer', className)} {...props} />
+  <select className={cn(control, 'cursor-pointer pr-10', className)} {...props} />
 )
 
 /** Two or more side-by-side options backed by native radio buttons. */
@@ -76,7 +76,7 @@ export function Choice<T extends string | boolean>({
         {options.map((option) => (
           <label
             key={String(option.value)}
-            className="relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-muted/50 bg-white px-3 text-center has-checked:border-leaf has-checked:bg-leaf-soft has-checked:font-semibold has-checked:text-leaf has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-marigold"
+            className="relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full border border-control bg-card px-4 text-center has-checked:border-green-strong has-checked:bg-tag has-checked:font-semibold has-checked:text-tag-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-green-strong"
           >
             {/* Transparent rather than hidden, so the browser can point its "required" message here. */}
             <input

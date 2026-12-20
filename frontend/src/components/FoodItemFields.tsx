@@ -19,14 +19,14 @@ export function FoodItemFields({
     onChange(items.map((item) => (item.key === key ? { ...item, ...change } : item)))
 
   return (
-    <fieldset className={cn('min-w-0', check && 'rounded-xl bg-marigold-soft p-2 outline-2 outline-marigold')}>
+    <fieldset className={cn('min-w-0', check && 'rounded-2xl bg-tag p-3 outline-2 outline-green-strong')}>
       <legend className={cn('font-medium', check && 'float-left mb-1 w-full')}>
         Food items
-        {check && <span className="ml-2 text-sm font-semibold text-maroon">Please check</span>}
+        {check && <span className="ml-2 text-sm font-semibold text-tag-ink">Please check</span>}
       </legend>
       <ul className="clear-both mt-1 grid gap-3">
         {items.map((item, index) => (
-          <li key={item.key} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[1fr_14rem_auto]">
+          <li key={item.key} className="grid gap-2 rounded-3xl border border-line bg-surface-alt p-3 sm:grid-cols-[1fr_14rem_auto]">
             <Input
               aria-label={`Food item ${index + 1}`}
               placeholder="e.g. dal makhani"

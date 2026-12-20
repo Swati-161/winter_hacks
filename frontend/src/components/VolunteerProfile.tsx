@@ -55,7 +55,7 @@ function ProfileCard({ polled }: { polled: Volunteer }) {
           onClick={() => void save({ available: !volunteer.available })}
           className="flex min-h-11 shrink-0 cursor-pointer items-center disabled:cursor-wait disabled:opacity-50"
         >
-          <span className={cn('flex h-8 w-14 rounded-full p-1', volunteer.available ? 'justify-end bg-leaf' : 'bg-muted')}>
+          <span className={cn('flex h-8 w-14 rounded-full p-1', volunteer.available ? 'justify-end bg-green-strong' : 'bg-muted')}>
             <span className="size-6 rounded-full bg-white" />
           </span>
         </button>

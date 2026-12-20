@@ -5,6 +5,7 @@ import { Countdown } from '../components/Countdown'
 import { CardList, Page } from '../components/Page'
 import { ListSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
+import { Arrow } from '../components/ui/arrow'
 import { Button } from '../components/ui/button'
 import { buttonClass } from '../components/ui/buttonClass'
 import { VolunteerProfile } from '../components/VolunteerProfile'
@@ -52,7 +53,7 @@ function TaskCard({ task, serverTime, run }: { task: VolunteerTask; serverTime: 
   return (
     <div className="grid gap-3">
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-lg font-semibold">
+        <h3 className="text-lg font-bold">
           {task.allocatedPlates} plates
           {task.etaMinutes !== null && (
             <span className="block text-sm font-normal text-muted">About {task.etaMinutes} min travel</span>
@@ -85,6 +86,7 @@ function TaskCard({ task, serverTime, run }: { task: VolunteerTask; serverTime: 
             className={buttonClass('outline')}
           >
             {pickedUp ? 'Directions to dropoff' : 'Directions: pickup, then dropoff'}
+            <Arrow />
           </a>
         </>
       )}
@@ -100,9 +102,9 @@ export function VolunteerPage() {
   const runWith = useActionRunner()
 
   return (
-    <Page title="My pickups" intro="Collect food from donors and take it to NGOs.">
+    <Page eyebrow="Volunteer" title="My pickups" intro="Collect food from donors and take it to NGOs.">
       <VolunteerProfile />
-      <div className="mt-6">
+      <div className="mt-10">
         <ApiView load={load} skeleton={<ListSkeleton />} pollSeconds={config.pollSeconds}>
           {({ tasks, serverTime }, refresh) => {
             const run = runWith(refresh)
@@ -110,9 +112,9 @@ export function VolunteerPage() {
             const finished = tasks.filter((task) => !isCurrent(task, serverTime))
             const card = (task: VolunteerTask) => <TaskCard task={task} serverTime={serverTime} run={run} />
             return (
-              <div className="grid gap-6">
+              <div className="grid gap-10">
                 <section>
-                  <h2 className="mb-3 text-lg font-bold text-maroon">Tasks ({current.length})</h2>
+                  <h2 className="mb-4 text-2xl font-bold">Tasks ({current.length})</h2>
                   <CardList
                     items={current}
                     itemKey={(task) => task.taskId}
@@ -123,7 +125,7 @@ export function VolunteerPage() {
                 </section>
                 {finished.length > 0 && (
                   <section>
-                    <h2 className="mb-3 text-lg font-bold text-maroon">Finished ({finished.length})</h2>
+                    <h2 className="mb-4 text-2xl font-bold">Finished ({finished.length})</h2>
                     <CardList items={finished} itemKey={(task) => task.taskId} empty="">
                       {card}
                     </CardList>

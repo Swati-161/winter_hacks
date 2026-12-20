@@ -54,7 +54,7 @@ export function Estimator({
   return (
     <Card>
       <details>
-        <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-maroon">
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
           Not sure how many plates? Estimate it
         </summary>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -78,7 +78,7 @@ export function Estimator({
           <p aria-live="polite">
             {estimate ? (
               <>
-                About <strong className="text-2xl text-leaf">{estimate.plates}</strong> plates
+                About <strong className="font-heading text-3xl text-green-strong">{estimate.plates}</strong> plates
                 {estimate.capped && ' (limited to plates prepared)'}
               </>
             ) : (

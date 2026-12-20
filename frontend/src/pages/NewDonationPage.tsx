@@ -27,7 +27,7 @@ const categoryFields = ['storageCondition', 'cookedAt', 'keptCovered', 'expiryDa
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card className="grid gap-4">
-      <h2 className="text-lg font-bold text-maroon">{title}</h2>
+      <h2 className="text-xl font-bold">{title}</h2>
       {children}
     </Card>
   )
@@ -84,8 +84,8 @@ export function NewDonationPage() {
   }
 
   return (
-    <Page title="Donate surplus food" intro="Tell us what is left and we will offer it to nearby NGOs.">
-      <div className="mx-auto grid max-w-2xl gap-4">
+    <Page eyebrow="Donor" title="Donate surplus food" intro="Tell us what is left and we will offer it to nearby NGOs.">
+      <div className="grid max-w-2xl gap-4">
         {config.aiParseEnabled && <QuickPost onExtracted={fillIn} />}
         <Estimator
           eventType={values.eventType}
@@ -221,7 +221,7 @@ export function NewDonationPage() {
               <Textarea rows={2} value={values.notes} onChange={(event) => set({ notes: event.target.value })} />
             </Field>
             {needsReview(values) && (
-              <p className="rounded-xl bg-marigold-soft px-3 py-2">
+              <p className="rounded-2xl bg-surface-alt px-4 py-3">
                 With these answers, a person has to review the donation before NGOs see it.
               </p>
             )}
@@ -232,30 +232,30 @@ export function NewDonationPage() {
           </Section>
 
           {check.size > 0 && (
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-marigold bg-marigold-soft p-4">
+            <label className="flex cursor-pointer items-start gap-3 rounded-3xl border border-green-strong bg-tag p-5">
               <input
                 type="checkbox"
                 required
                 checked={checked}
                 onChange={(event) => setChecked(event.target.checked)}
-                className="mt-0.5 size-6 shrink-0 accent-leaf"
+                className="mt-0.5 size-6 shrink-0 accent-green-strong"
               />
               I have checked the highlighted fields.
             </label>
           )}
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-card p-4">
+          <label className="flex cursor-pointer items-start gap-3 rounded-3xl border border-line bg-card p-5">
             <input
               type="checkbox"
               required
               checked={values.untouchedConfirmed}
               onChange={(event) => set({ untouchedConfirmed: event.target.checked })}
-              className="mt-0.5 size-6 shrink-0 accent-leaf"
+              className="mt-0.5 size-6 shrink-0 accent-green-strong"
             />
             I confirm this is untouched surplus, not food left on plates.
           </label>
 
-          <Button type="submit" disabled={submitting} className="min-h-13 text-lg">
+          <Button type="submit" disabled={submitting} className="min-h-13">
             {submitting ? 'Finding NGOs…' : 'Post donation'}
           </Button>
         </form>

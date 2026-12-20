@@ -100,7 +100,7 @@ export function NgoProfile({ ngoId }: { ngoId: string }) {
         <Card>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-bold text-maroon">{ngo.name}</h2>
+              <h2 className="text-xl font-bold">{ngo.name}</h2>
               <p className="text-sm text-muted">{ngo.addressText}</p>
             </div>
             {!editing && (
@@ -125,9 +125,9 @@ export function NgoProfile({ ngoId }: { ngoId: string }) {
                 { label: 'Demand', value: ngo.demandPlates },
                 { label: 'Reserved', value: ngo.reservedPlates },
               ].map((item) => (
-                <div key={item.label} className="flex flex-col-reverse rounded-xl bg-cream px-2 py-2">
+                <div key={item.label} className="flex flex-col-reverse rounded-2xl bg-surface-alt px-2 py-3">
                   <dt className="text-sm text-muted">{item.label}</dt>
-                  <dd className="text-xl font-bold">{item.value}</dd>
+                  <dd className="font-heading text-2xl font-bold">{item.value}</dd>
                 </div>
               ))}
             </dl>

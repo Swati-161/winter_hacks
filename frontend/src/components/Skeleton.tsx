@@ -30,7 +30,7 @@ const LoadingCard = () => (
 
 export const ListSkeleton = () => (
   <Loading>
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-2">
       <LoadingCard />
       <LoadingCard />
     </div>
@@ -63,15 +63,17 @@ export const DetailSkeleton = () => (
 
 export const StatsSkeleton = () => (
   <Loading>
-    <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-      {[0, 1, 2, 3, 4].map((item) => (
+    <Bar className="mx-auto h-18 w-56 md:h-24" />
+    <Bar className="mx-auto mt-4 w-32" />
+    <div className="my-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {[0, 1, 2, 3].map((item) => (
         <Card key={item} className="grid gap-2">
           <Bar className="h-7 w-1/2" />
           <Bar />
         </Card>
       ))}
     </div>
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-2">
       <LoadingCard />
       <LoadingCard />
     </div>

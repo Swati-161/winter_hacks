@@ -56,13 +56,13 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         onClick={() => setOpen(!open)}
-        className="relative flex size-11 cursor-pointer items-center justify-center rounded-xl hover:bg-maroon-dark"
+        className="relative flex size-11 cursor-pointer items-center justify-center rounded-full border border-line hover:bg-card"
       >
-        <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0" />
         </svg>
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 min-w-5 rounded-full bg-marigold px-1 text-center text-xs leading-5 font-bold text-ink">
+          <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-green px-1 text-center text-xs leading-5 font-bold text-ink">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -71,7 +71,7 @@ export function NotificationBell() {
       {open && (
         <section
           aria-label="Notifications"
-          className="fixed inset-x-3 top-20 max-h-[70dvh] overflow-y-auto rounded-2xl border border-line bg-card text-ink shadow-lg sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-96"
+          className="fixed inset-x-3 top-20 max-h-[70dvh] overflow-y-auto rounded-[28px] border border-line bg-card text-ink shadow-lg sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-96"
         >
           {items.length === 0 && <p className="p-4 text-muted">No notifications yet.</p>}
           <ul className="divide-y divide-line">
@@ -86,8 +86,8 @@ export function NotificationBell() {
                       if (unread) void markRead(item.notificationId)
                     }}
                     className={cn(
-                      'block min-h-11 w-full px-4 py-3 text-left',
-                      unread ? 'cursor-pointer bg-marigold-soft font-semibold' : 'cursor-default',
+                      'block min-h-11 w-full px-5 py-3 text-left',
+                      unread ? 'cursor-pointer bg-tag font-semibold' : 'cursor-default',
                     )}
                   >
                     {unread && <span className="sr-only">Unread: </span>}

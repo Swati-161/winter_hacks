@@ -17,14 +17,14 @@ export function StatusStepper({ donation }: { donation: Donation }) {
             {index > 0 && (
               <span
                 aria-hidden="true"
-                className={cn('absolute top-3 right-1/2 h-1 w-full', done ? 'bg-leaf' : 'bg-line')}
+                className={cn('absolute top-3 right-1/2 h-1 w-full', done ? 'bg-green' : 'bg-line')}
               />
             )}
             <span
               aria-hidden="true"
               className={cn(
                 'z-1 flex size-7 items-center justify-center rounded-full font-bold',
-                done ? 'bg-leaf text-white' : 'bg-line text-muted',
+                done ? 'bg-green text-ink' : 'border border-line bg-card text-muted',
               )}
             >
               {done ? '✓' : index + 1}
