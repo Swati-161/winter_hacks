@@ -7,6 +7,7 @@ import { cn } from '../lib/cn'
 import { ErrorBoundary } from './ErrorBoundary'
 import { NotificationBell } from './NotificationBell'
 import { PersonaSwitcher } from './PersonaSwitcher'
+import { Wordmark } from './Wordmark'
 import { Badge } from './ui/badge'
 
 export function Layout({ children, accountOnly = false }: { children?: ReactNode; accountOnly?: boolean }) {
@@ -39,8 +40,8 @@ export function Layout({ children, accountOnly = false }: { children?: ReactNode
         <div className="border-b border-line bg-cream">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3">
             <div className="flex shrink-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
-              <Link to="/" className="font-heading text-xl font-extrabold tracking-[-0.02em]">
-                FeastForward
+              <Link to="/" aria-label="FeastForward" className="font-heading text-xl font-extrabold tracking-[-0.02em]">
+                <Wordmark />
               </Link>
               {USE_MOCKS && <Badge>Mock data</Badge>}
               {inDemo && <Badge>Demo mode</Badge>}

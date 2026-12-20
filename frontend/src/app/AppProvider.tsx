@@ -15,6 +15,7 @@ import {
   type Persona,
 } from '../api'
 import { ProfileSkeleton } from '../components/Skeleton'
+import { Wordmark } from '../components/Wordmark'
 import { Button } from '../components/ui/button'
 import { loadEntryMode, loadPersonaId, saveEntryMode, savePersonaId, type EntryMode } from '../lib/storage'
 import { AppContext } from './AppContext'
@@ -154,7 +155,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="text-3xl font-extrabold">FeastForward</h1>
+      <h1 aria-label="FeastForward" className="text-3xl font-extrabold">
+        <Wordmark />
+      </h1>
       {state.status === 'error' ? (
         <div role="alert" className="w-full">
           <p className="mb-4 break-words">{state.message}</p>

@@ -6,6 +6,7 @@ import { homeByRole } from '../app/roles'
 import { ImpactNumbers } from '../components/ImpactNumbers'
 import { Plates } from '../components/Plates'
 import { Reveal } from '../components/Reveal'
+import { Wordmark } from '../components/Wordmark'
 import { Arrow } from '../components/ui/arrow'
 import { Badge } from '../components/ui/badge'
 import { buttonClass } from '../components/ui/buttonClass'
@@ -142,7 +143,9 @@ export function EntryPage() {
     <main className="mx-auto grid max-w-5xl grid-cols-1 gap-20 px-4 pt-12 pb-12 md:gap-28 md:pt-20">
       <div className="text-center">
         <Eyebrow>Surplus food redistribution</Eyebrow>
-        <h1 className="text-5xl leading-tight font-extrabold md:text-8xl">FeastForward</h1>
+        <h1 aria-label="FeastForward" className="text-5xl leading-tight font-extrabold md:text-8xl">
+          <Wordmark />
+        </h1>
         <p className="mx-auto mt-4 max-w-xl text-lg text-balance text-muted md:text-xl">
           Wedding-season surplus, matched to nearby NGOs before the deadline, and tracked until it's delivered.
         </p>

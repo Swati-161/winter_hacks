@@ -3,6 +3,7 @@ import { useApp } from './app/AppContext'
 import { AppProvider } from './app/AppProvider'
 import { homeByRole } from './app/roles'
 import { ToastProvider } from './app/ToastProvider'
+import { FoodAccent } from './components/FoodAccent'
 import { Layout } from './components/Layout'
 import { RoleGate } from './components/RoleGate'
 import { CommandCentrePage } from './pages/CommandCentrePage'
@@ -51,6 +52,8 @@ function EntryGuard({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <AppProvider>
+      {/* Here rather than in Layout, which the entry page doesn't use. */}
+      <FoodAccent />
       <ToastProvider>
         <BrowserRouter>
           <NeedsRole>
