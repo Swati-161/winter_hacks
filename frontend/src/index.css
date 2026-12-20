@@ -53,3 +53,39 @@
     @apply outline-3 outline-offset-2 outline-green-strong;
   }
 }
+
+/* Motion of the decorative food photo (FoodAccent). The photos rest at scale 1.12. */
+@media (prefers-reduced-motion: no-preference) {
+  /* On the wrapper, so a switch never makes the slow drift jump: 1.12 * 1.0357 = 1.16. */
+  .food-drift {
+    animation: food-drift 20s ease-in-out infinite alternate;
+  }
+
+  /* The new photo fades in over the old one, which stays opaque so the page never shows through. */
+  .food-in {
+    animation: food-in 500ms ease-in-out;
+  }
+
+  .food-out {
+    animation: food-out 500ms ease-in-out;
+  }
+}
+
+@keyframes food-drift {
+  to {
+    scale: 1.0357;
+  }
+}
+
+@keyframes food-in {
+  from {
+    opacity: 0;
+    scale: 1.06;
+  }
+}
+
+@keyframes food-out {
+  to {
+    scale: 1.18;
+  }
+}
