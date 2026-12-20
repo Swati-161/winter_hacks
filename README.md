@@ -9,7 +9,7 @@ Built for **AWS Winter Hacks** (WeMakeDevs × AWS Builder Center), December 2026
 |---|---|
 | **Live app** | https://main.d8tl2bvi8vodt.amplifyapp.com |
 | **API** | https://q61ar6l1j9.execute-api.ap-south-1.amazonaws.com |
-| **Demo video** | `<VIDEO_LINK>` |
+| **Demo video** | https://youtu.be/tZpWtk0ekuM |
 | **Region** | `ap-south-1` (Mumbai) |
 
 > Open the live app and press **Try the live demo**. No sign-in needed. Use the switcher in the header to act as a donor, an NGO or a volunteer.
