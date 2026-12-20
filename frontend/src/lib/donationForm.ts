@@ -125,7 +125,7 @@ export function needsReview(values: DonationFormValues): boolean {
 const toIso = (local: string) => new Date(local).toISOString()
 
 /** Call only once the browser's form validation has passed. */
-export function toRequest(values: DonationFormValues): CreateDonationRequest {
+export function toRequest(values: DonationFormValues, imageKeys: string[] = []): CreateDonationRequest {
   const cooked = values.category === 'cooked'
   const handlingHistory: HandlingHistory = { notes: values.notes.trim() }
   if (cooked) {
@@ -146,7 +146,7 @@ export function toRequest(values: DonationFormValues): CreateDonationRequest {
     storageCondition: values.storageCondition as StorageCondition,
     handlingHistory,
     untouchedConfirmed: true,
-    imageKeys: [],
+    imageKeys,
     lat: Number(values.lat),
     lng: Number(values.lng),
     addressText: values.addressText.trim(),

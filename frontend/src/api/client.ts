@@ -1,4 +1,5 @@
 import { ApiRequestError } from './errors'
+import { loadSession, refreshSession, saveSession, tokenExpiresAt } from './cognito'
 import type { ApiError, Persona } from './types'
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '')
@@ -13,13 +14,21 @@ export interface ApiRequest {
   body?: unknown
   /** Reuse the same key when retrying the same action. */
   idempotencyKey?: string
+  /** Cognito ID token for registration calls, which also work before the account has a role. */
+  bearerToken?: string
 }
 
 let activePersona: Persona | null = null
+let activeToken: string | null = null
 
 /** Set the identity before rendering anything that calls the API as that persona. */
 export function setActivePersona(persona: Persona | null) {
   activePersona = persona
+}
+
+/** A signed-in Cognito account. Its ID token replaces the demo persona headers. */
+export function setActiveToken(token: string | null) {
+  activeToken = token
 }
 
 /** Contract §3.1. */
@@ -48,7 +57,27 @@ export async function request<T>(req: ApiRequest): Promise<T> {
     if (value !== undefined) url.searchParams.set(key, String(value))
   }
 
-  const headers: Record<string, string> = activePersona ? demoHeaders(activePersona) : {}
+  let token = req.bearerToken ?? activeToken
+  // An open tab can outlast the one-hour ID token, so get a new one before it expires.
+  if (token && !req.bearerToken && tokenExpiresAt(token) - Date.now() < 60_000) {
+    const session = loadSession()
+    if (session) {
+      try {
+        const refreshed = await refreshSession(session)
+        saveSession(refreshed)
+        activeToken = refreshed.idToken
+        token = refreshed.idToken
+      } catch {
+        saveSession(null)
+        activeToken = null
+      }
+    }
+  }
+  const headers: Record<string, string> = token
+    ? { Authorization: `Bearer ${token}` }
+    : activePersona
+      ? demoHeaders(activePersona)
+      : {}
   if (req.body !== undefined) headers['Content-Type'] = 'application/json'
   if (req.idempotencyKey) headers['Idempotency-Key'] = req.idempotencyKey
 

@@ -13,7 +13,7 @@ import { StatusBadge } from '../components/StatusBadge'
 import { StatusStepper } from '../components/StatusStepper'
 import { Card } from '../components/ui/card'
 import { Eyebrow } from '../components/ui/eyebrow'
-import { isClosed, statusMessage } from '../lib/donationStatus'
+import { beforeDeadline, isClosed, statusMessage } from '../lib/donationStatus'
 import { formatDateTime, humanize } from '../lib/format'
 import { volunteerName } from '../lib/volunteers'
 
@@ -78,7 +78,24 @@ function Detail({ donation, reviewReasons }: { donation: Donation; reviewReasons
 
       <Card>
         <h2 className="mb-3 text-xl font-bold">{donation.plates} plates</h2>
+        <dl className="mb-3 grid grid-cols-3 gap-2 text-center">
+          {[
+            { label: 'Offered to NGOs', value: donation.allocatedPlates },
+            { label: 'Delivered', value: donation.deliveredPlates },
+            { label: beforeDeadline(donation) || donation.remainingPlates === 0 ? 'No NGO yet' : 'No NGO', value: donation.remainingPlates },
+          ].map((item) => (
+            <div key={item.label} className="flex flex-col-reverse rounded-xl bg-surface-alt px-2 py-2">
+              <dt className="text-sm text-muted">{item.label}</dt>
+              <dd className="text-xl font-bold">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
         <FoodBadges items={donation.foodItems} />
+        {donation.imageKeys.length > 0 && (
+          <p className="mt-2 text-sm text-muted">
+            {donation.imageKeys.length} {donation.imageKeys.length === 1 ? 'photo' : 'photos'} attached
+          </p>
+        )}
         <p className="mt-2 text-sm text-muted">
           {humanize(donation.category)}
           {donation.storageCondition && `, ${humanize(donation.storageCondition).toLowerCase()}`}. Pickup:{' '}

@@ -15,24 +15,29 @@ from services.safety import compute_safe_until, is_past_deadline, review_reasons
 from services.serialize import donation_view
 from store import get_store
 from timeutil import isoformat, require_aware_iso, utcnow
+from validation import boolean, integer, number, pagination, text
 
 
-def _require_number(body: dict[str, Any], field: str) -> float:
+def _timestamp(body: dict[str, Any], field: str):
+    value = body.get(field)
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise validation(f"{field} must be an ISO 8601 timestamp with a timezone", field, "invalid timestamp")
+    return require_aware_iso(value, field)
+
+
+def _require_number(body: dict[str, Any], field: str, low: float, high: float) -> float:
     if field not in body:
         raise validation(f"{field} is required", field, "required")
-    try:
-        return float(body[field])
-    except (TypeError, ValueError) as exc:
-        raise validation(f"{field} must be a number", field, "must be a number") from exc
+    return number(body[field], field, low, high)
 
 
 def create_donation(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if user["role"] != "donor":
         raise ApiError(403, "FORBIDDEN", "Only donors can create donations.")
 
-    donor_name = (body.get("donorName") or "").strip()
-    if not donor_name:
-        raise validation("donorName is required", "donorName", "required")
+    donor_name = text(body.get("donorName"), "donorName")
     if body.get("eventType") not in config.EVENT_TYPES:
         raise validation("eventType is invalid", "eventType", "unknown event type")
     food_items = body.get("foodItems")
@@ -40,32 +45,47 @@ def create_donation(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, di
         raise validation("foodItems must be a non-empty list", "foodItems", "required")
     cleaned_items = []
     for index, item in enumerate(food_items):
-        if not isinstance(item, dict) or not str(item.get("name") or "").strip():
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not item["name"].strip():
             raise validation("each food item needs a name", f"foodItems[{index}].name", "required")
         if "isVeg" not in item:
             raise validation("each food item needs isVeg", f"foodItems[{index}].isVeg", "required")
-        cleaned_items.append({"name": str(item["name"]).strip(), "isVeg": bool(item["isVeg"])})
+        cleaned_items.append(
+            {"name": item["name"].strip(), "isVeg": boolean(item["isVeg"], f"foodItems[{index}].isVeg")}
+        )
 
-    plates = body.get("plates")
-    if isinstance(plates, float) and plates.is_integer():
-        plates = int(plates)
-    if not isinstance(plates, int) or plates < 1:
+    if "plates" not in body:
         raise validation("plates must be a positive integer", "plates", "must be >= 1")
+    plates = integer(body["plates"], "plates", minimum=1)
     if body.get("category") not in config.FOOD_CATEGORIES:
         raise validation("category must be cooked or packaged", "category", "invalid")
     if body.get("untouchedConfirmed") is not True:
         raise validation("untouchedConfirmed must be true", "untouchedConfirmed", "must be true")
 
-    lat = _require_number(body, "lat")
-    lng = _require_number(body, "lng")
-    address = (body.get("addressText") or "").strip()
-    if not address:
-        raise validation("addressText is required", "addressText", "required")
+    lat = _require_number(body, "lat", -90, 90)
+    lng = _require_number(body, "lng", -180, 180)
+    address = text(body.get("addressText"), "addressText")
+
+    handling = body.get("handlingHistory")
+    if handling is not None and not isinstance(handling, dict):
+        raise validation("handlingHistory must be an object", "handlingHistory", "must be an object")
+    if isinstance(handling, dict):
+        for field in ("keptCovered", "reheated", "packageIntact"):
+            if handling.get(field) is not None:
+                boolean(handling[field], f"handlingHistory.{field}")
+        if handling.get("temperatureC") is not None:
+            number(handling["temperatureC"], "handlingHistory.temperatureC")
+        if handling.get("notes") is not None and not isinstance(handling["notes"], str):
+            raise validation("handlingHistory.notes must be text", "handlingHistory.notes", "must be text")
+
+    image_keys = body.get("imageKeys")
+    if image_keys is not None and (
+        not isinstance(image_keys, list) or any(not isinstance(item, str) for item in image_keys)
+    ):
+        raise validation("imageKeys must be a list of strings", "imageKeys", "must be a list")
 
     now = utcnow()
-    cooked_at = require_aware_iso(body.get("cookedAt"), "cookedAt") if body.get("cookedAt") else None
-    if body.get("expiryDate"):
-        require_aware_iso(body.get("expiryDate"), "expiryDate")
+    cooked_at = _timestamp(body, "cookedAt")
+    _timestamp(body, "expiryDate")
     if cooked_at and cooked_at > now + timedelta(minutes=2):
         raise validation("cookedAt cannot be in the future", "cookedAt", "must not be in the future")
     reasons = review_reasons(body)
@@ -152,8 +172,7 @@ def _visible(user: dict[str, Any], donation: dict[str, Any]) -> bool:
 def list_donations(user: dict[str, Any], query: dict[str, str]) -> dict[str, Any]:
     apply_lazy_checks()
     status = query.get("status")
-    limit = min(int(query.get("limit") or 20), 50)
-    cursor = int(query.get("cursor") or 0)
+    limit, cursor = pagination(query)
     items = [item for item in get_store().list_donations() if _visible(user, item)]
     if status:
         items = [item for item in items if item.get("status") == status]

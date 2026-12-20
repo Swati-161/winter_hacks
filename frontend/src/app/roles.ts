@@ -1,11 +1,11 @@
 import type { Role } from '../api'
 
-/** Where each persona lands. The command centre (P3) has no screen, so admin starts on Impact. */
+/** Where each persona lands. */
 export const homeByRole: Record<Role, string> = {
   donor: '/donor',
   ngo: '/ngo',
   volunteer: '/volunteer',
-  admin: '/impact',
+  admin: '/admin',
 }
 
 export const roleLabels: Record<Role, string> = {
@@ -16,8 +16,10 @@ export const roleLabels: Record<Role, string> = {
 }
 
 export const navItems = [
-  { to: '/donor', label: 'Donor' },
-  { to: '/ngo', label: 'NGO' },
-  { to: '/volunteer', label: 'Volunteer' },
+  { to: '/donor', label: 'Donor', role: 'donor' },
+  { to: '/ngo', label: 'NGO', role: 'ngo' },
+  { to: '/volunteer', label: 'Volunteer', role: 'volunteer' },
+  { to: '/admin', label: 'Command centre', role: 'admin' },
+  { to: '/admin/registrations', label: 'Requests', role: 'admin' },
   { to: '/impact', label: 'Impact' },
-]
+] satisfies { to: string; label: string; role?: Role }[]

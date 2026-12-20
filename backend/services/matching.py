@@ -59,6 +59,7 @@ def refresh_donation_aggregates(donation_id: str) -> dict[str, Any] | None:
     elif "accepted" in statuses and remaining == 0:
         donation["status"] = "accepted"
     elif "accepted" in statuses:
+        # Plates that no NGO has taken stay visible as partially matched until the operational deadline.
         donation["status"] = "partially_matched"
     elif remaining == 0 and active:
         donation["status"] = "matched"

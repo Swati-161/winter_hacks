@@ -25,6 +25,8 @@ import type {
   PatchVolunteerRequest,
   Persona,
   RejectAllocationResponse,
+  Role,
+  StorageCondition,
   Stats,
   TimedListResponse,
   Volunteer,
@@ -129,3 +131,124 @@ export const markNotificationRead = (notificationId: string) =>
 
 // Impact
 export const getStats = () => request<Stats>({ method: 'GET', path: '/stats' })
+
+// Uploads
+export const presignUpload = (body: { fileName: string; contentType: string; byteSize: number }) =>
+  request<{ uploadUrl: string; imageKey: string; expiresInSeconds: number; headers: Record<string, string> }>({
+    method: 'POST',
+    path: '/uploads/presign',
+    body,
+  })
+
+// Routes
+export interface RouteStop {
+  seq: number
+  kind: 'pickup' | 'dropoff'
+  allocationId: string
+  lat: number
+  lng: number
+}
+
+export interface Route {
+  routeId: string
+  volunteerId: string | null
+  etaMinutes: number
+  stops: RouteStop[]
+  geometry: { type: 'LineString'; coordinates: [number, number][] }
+  source: 'location_service' | 'haversine_fallback'
+}
+
+export const getRoute = (routeId: string) => request<Route>({ method: 'GET', path: `/routes/${id(routeId)}` })
+
+// Command centre
+export interface CommandCentre {
+  serverTime: string
+  donations: { donationId: string; lat: number; lng: number; status: string; plates: number; safeUntil: string | null }[]
+  ngos: { ngoId: string; lat: number; lng: number; needLevel: number; availableCapacityPlates: number }[]
+  volunteers: { volunteerId: string; lat: number; lng: number; available: boolean }[]
+  allocations: {
+    allocationId: string
+    donationId: string
+    ngoId: string
+    volunteerId: string | null
+    allocatedPlates: number
+    status: string
+  }[]
+  alerts: { kind: string; donationId: string; message: string }[]
+}
+
+export const getCommandCentre = () => request<CommandCentre>({ method: 'GET', path: '/command-centre' })
+
+// Registration (contract §20)
+export type RequestedRole = 'ngo' | 'volunteer'
+
+export interface RegistrationRequest {
+  requestId: string
+  userId: string
+  email: string | null
+  requestedRole: RequestedRole
+  status: 'pending' | 'approved' | 'rejected'
+  details: Record<string, string | number | boolean | string[]>
+  createdAt: string
+  updatedAt: string
+  reviewedBy: string | null
+  reviewedAt: string | null
+  rejectionReason: string | null
+  ngoId: string | null
+  volunteerId: string | null
+}
+
+export interface NgoRegistration {
+  requestedRole: 'ngo'
+  organisationName: string
+  contactPerson: string
+  phone: string
+  addressText: string
+  lat: number
+  lng: number
+  acceptsNonVeg: boolean
+  storageCapabilities: StorageCondition[]
+}
+
+export interface VolunteerRegistration {
+  requestedRole: 'volunteer'
+  name: string
+  phone: string
+  addressText: string
+  lat: number
+  lng: number
+}
+
+export interface RegistrationStatus {
+  userId: string
+  email: string | null
+  role: Role | null
+  request: RegistrationRequest | null
+}
+
+export const registerDonor = (bearerToken: string, name: string) =>
+  request<{ userId: string; role: 'donor'; status: 'approved'; displayName: string; refreshTokenRequired: boolean }>({
+    method: 'POST',
+    path: '/registrations/donor',
+    body: name ? { name } : {},
+    bearerToken,
+  })
+
+export const submitRegistrationRequest = (bearerToken: string, body: NgoRegistration | VolunteerRegistration) =>
+  request<RegistrationRequest>({ method: 'POST', path: '/registrations/requests', body, bearerToken })
+
+export const getRegistrationStatus = (bearerToken: string) =>
+  request<RegistrationStatus>({ method: 'GET', path: '/registrations/me', bearerToken })
+
+export const listRegistrationRequests = (query: { status?: string; requestedRole?: RequestedRole } = {}) =>
+  request<ListResponse<RegistrationRequest>>({ method: 'GET', path: '/registrations/requests', query })
+
+export const approveRegistrationRequest = (requestId: string) =>
+  request<RegistrationRequest>({ method: 'POST', path: `/registrations/requests/${id(requestId)}/approve`, body: {} })
+
+export const rejectRegistrationRequest = (requestId: string, reason: string) =>
+  request<RegistrationRequest>({
+    method: 'POST',
+    path: `/registrations/requests/${id(requestId)}/reject`,
+    body: reason ? { reason } : {},
+  })

@@ -32,6 +32,7 @@ Globals:
         COGNITO_CLIENT_ID: !Ref UserPoolClient
         UPLOAD_BUCKET: !Ref UploadBucket
         LOCATION_ROUTES_ENABLED: "true"
+        CORS_ORIGINS: "http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173,https://main.d8tl2bvi8vodt.amplifyapp.com"
 
 Resources:
   HttpApi:
@@ -42,6 +43,7 @@ Resources:
           - http://localhost:5173
           - http://localhost:4173
           - http://127.0.0.1:5173
+          - https://main.d8tl2bvi8vodt.amplifyapp.com
         AllowHeaders:
           - Authorization
           - Content-Type
@@ -138,6 +140,7 @@ Resources:
               - http://localhost:5173
               - http://localhost:4173
               - http://127.0.0.1:5173
+              - https://main.d8tl2bvi8vodt.amplifyapp.com
             AllowedMethods:
               - PUT
             AllowedHeaders:

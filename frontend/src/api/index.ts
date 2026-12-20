@@ -1,4 +1,5 @@
 export * from './endpoints'
-export { API_BASE_URL, USE_MOCKS, setActivePersona } from './client'
+export { API_BASE_URL, USE_MOCKS, setActivePersona, setActiveToken } from './client'
+export * from './cognito'
 export { ApiRequestError } from './errors'
 export type * from './types'

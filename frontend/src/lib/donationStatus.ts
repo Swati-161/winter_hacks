@@ -19,6 +19,21 @@ export function reachedStep(donation: Donation): number {
   return donation.allocations.length > 0 ? 1 : 0
 }
 
+/** Unallocated plates can still be matched until the operational redistribution deadline. */
+export function beforeDeadline(donation: Donation): boolean {
+  if (isClosed(donation.status) || donation.status === 'needs_review') return false
+  if (!donation.safeUntil) return true
+  return Date.parse(donation.safeUntil) > Date.parse(donation.serverTime)
+}
+
+/** Text for plates that no NGO has taken. */
+export function unallocatedText(donation: Donation): string {
+  const plates = `${donation.remainingPlates} ${donation.remainingPlates === 1 ? 'plate has' : 'plates have'} no NGO`
+  return beforeDeadline(donation)
+    ? `${plates} yet`
+    : `${plates} and the operational deadline has passed`
+}
+
 /** No more changes are expected, so a countdown would mean nothing. */
 export const isClosed = (status: string) => status === 'delivered' || status === 'expired'
 
@@ -32,15 +47,25 @@ export function statusMessage(donation: Donation): string {
     case 'unmatched':
       return 'No NGO can take this right now.'
     case 'partially_matched':
-      return `${donation.allocatedPlates} of ${donation.plates} plates are offered. ${donation.remainingPlates} have no NGO yet.`
+      return `${donation.allocatedPlates} of ${donation.plates} plates are offered to NGOs.${
+        donation.allocations.some((item) => item.status === 'accepted') ? ' Some of those offers are accepted.' : ''
+      } ${
+        beforeDeadline(donation)
+          ? `${donation.remainingPlates} plates have no NGO yet and stay available for matching until the operational deadline.`
+          : unallocatedText(donation) + '.'
+      }`
     case 'matched':
       return 'Offered to NGOs. Waiting for them to accept.'
     case 'accepted':
       return 'Accepted. Waiting for pickup.'
     case 'in_transit':
-      return 'Picked up and on the way.'
+      return donation.remainingPlates > 0
+        ? `Picked up and on the way. ${unallocatedText(donation)}.`
+        : 'Picked up and on the way.'
     case 'partially_delivered':
-      return `${donation.deliveredPlates} of ${donation.plates} plates delivered so far.`
+      return `${donation.deliveredPlates} of ${donation.plates} plates delivered so far.${
+        donation.remainingPlates > 0 ? ` ${unallocatedText(donation)}.` : ''
+      }`
     case 'delivered':
       return `${donation.deliveredPlates} plates delivered. ${donation.peopleFed} people fed.`
     case 'expired':

@@ -11,11 +11,15 @@ export function LocationFields({
   value,
   check,
   onChange,
+  addressLabel = 'Pickup address',
+  hint,
 }: {
   value: Location
   /** Fields to highlight. */
   check: ReadonlySet<string>
   onChange: (change: Partial<Location>) => void
+  addressLabel?: string
+  hint?: string
 }) {
   const { config } = useApp()
   const [locating, setLocating] = useState(false)
@@ -47,7 +51,7 @@ export function LocationFields({
 
   return (
     <div className="grid gap-3">
-      <Field label="Pickup address" check={check.has('addressText')}>
+      <Field label={addressLabel} check={check.has('addressText')}>
         <Input
           required
           autoComplete="street-address"
@@ -80,7 +84,7 @@ export function LocationFields({
         </Field>
       </div>
       <p className="text-sm text-muted">
-        NGOs are matched by these coordinates, not the address text. They start at the centre of {config.seedCity.name}.
+        {hint ?? `NGOs are matched by these coordinates, not the address text. They start at the centre of ${config.seedCity.name}.`}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => onChange(DEMO_LOCATION)}>

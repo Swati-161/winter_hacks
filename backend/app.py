@@ -125,11 +125,13 @@ def _replay_or_store(
     path: str,
     body: dict[str, Any],
     compute,
+    user_id: str = "",
 ) -> tuple[int, Any]:
     key = _idempotency_key(headers)
     body_hash = hashlib.sha256(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()
     store = get_store()
     if key:
+        key = f"{user_id}:{key}"
         existing = store.get_idempotency(key)
         if existing:
             if existing.get("bodyHash") != body_hash or existing.get("path") != path:
@@ -190,7 +192,7 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
             raise ApiError(403, "FORBIDDEN", "Only donors can use the estimator.")
         return 200, estimate_surplus(body)
     if method == "POST" and path == "/donations":
-        return _replay_or_store(headers, method, path, body, lambda: create_donation(user, body))
+        return _replay_or_store(headers, method, path, body, lambda: create_donation(user, body), user["userId"])
     if method == "GET" and path == "/donations":
         return 200, list_donations(user, query)
     if method == "GET" and path.startswith("/donations/") and path.endswith("/agent-events"):
@@ -210,19 +212,19 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
         return 200, get_allocation(user, path.split("/")[2])
     if method == "POST" and path.endswith("/accept") and path.startswith("/allocations/"):
         allocation_id = path.split("/")[2]
-        return _replay_or_store(headers, method, path, body, lambda: (200, accept_allocation(user, allocation_id)))
+        return _replay_or_store(headers, method, path, body, lambda: (200, accept_allocation(user, allocation_id)), user["userId"])
     if method == "POST" and path.endswith("/reject") and path.startswith("/allocations/"):
         allocation_id = path.split("/")[2]
-        return _replay_or_store(headers, method, path, body, lambda: (200, reject_allocation(user, allocation_id, body)))
+        return _replay_or_store(headers, method, path, body, lambda: (200, reject_allocation(user, allocation_id, body)), user["userId"])
     if method == "POST" and path.endswith("/volunteer-accept") and path.startswith("/allocations/"):
         allocation_id = path.split("/")[2]
-        return _replay_or_store(headers, method, path, body, lambda: (200, accept_task(user, allocation_id)))
+        return _replay_or_store(headers, method, path, body, lambda: (200, accept_task(user, allocation_id)), user["userId"])
     if method == "POST" and path.endswith("/pickup") and path.startswith("/allocations/"):
         allocation_id = path.split("/")[2]
-        return _replay_or_store(headers, method, path, body, lambda: (200, pickup_allocation(user, allocation_id)))
+        return _replay_or_store(headers, method, path, body, lambda: (200, pickup_allocation(user, allocation_id)), user["userId"])
     if method == "POST" and path.endswith("/deliver") and path.startswith("/allocations/"):
         allocation_id = path.split("/")[2]
-        return _replay_or_store(headers, method, path, body, lambda: (200, deliver_allocation(user, allocation_id, body)))
+        return _replay_or_store(headers, method, path, body, lambda: (200, deliver_allocation(user, allocation_id, body)), user["userId"])
     if method == "POST" and path == "/volunteers":
         return 201, create_volunteer(user, body)
     if method == "GET" and path == "/volunteers/me":

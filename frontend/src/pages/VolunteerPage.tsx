@@ -8,6 +8,7 @@ import { StatusBadge } from '../components/StatusBadge'
 import { Arrow } from '../components/ui/arrow'
 import { Button } from '../components/ui/button'
 import { buttonClass } from '../components/ui/buttonClass'
+import { RouteMap } from '../components/RouteMap'
 import { VolunteerProfile } from '../components/VolunteerProfile'
 import { directionsUrl } from '../lib/maps'
 import { useAction, useActionRunner, type RunAction } from '../lib/useActions'
@@ -79,15 +80,13 @@ function TaskCard({ task, serverTime, run }: { task: VolunteerTask; serverTime: 
             <Countdown label="Redistribution deadline" safeUntil={task.safeUntil} serverTime={serverTime} />
           )}
           <p className="text-sm">{task.handlingNotes}</p>
-          <a
-            href={pickedUp ? directionsUrl(dropoff) : directionsUrl(dropoff, pickup)}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonClass('outline')}
-          >
-            {pickedUp ? 'Directions to dropoff' : 'Directions: pickup, then dropoff'}
-            <Arrow />
-          </a>
+          <RouteMap routeId={task.taskId} pickup={pickup} dropoff={dropoff} />
+          {pickedUp && (
+            <a href={directionsUrl(dropoff)} target="_blank" rel="noreferrer" className={buttonClass('outline')}>
+              Directions to dropoff
+              <Arrow />
+            </a>
+          )}
         </>
       )}
       {/* Keyed by status, so the next step starts fresh. */}

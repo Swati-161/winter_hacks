@@ -8,6 +8,7 @@ from errors import ApiError
 from services.donations import _visible
 from services.lifecycle import apply_lazy_checks
 from store import get_store
+from validation import pagination
 
 
 def list_agent_events(user: dict[str, Any], donation_id: str, query: dict[str, str]) -> dict[str, Any]:
@@ -20,8 +21,7 @@ def list_agent_events(user: dict[str, Any], donation_id: str, query: dict[str, s
             raise ApiError(404, "NOT_FOUND", "Donation not found.")
     items = get_store().list_agent_events(donation_id)
     items.sort(key=lambda item: item.get("timestamp") or "", reverse=True)
-    limit = min(int(query.get("limit") or 20), 50)
-    cursor = int(query.get("cursor") or 0)
+    limit, cursor = pagination(query)
     page = items[cursor : cursor + limit]
     next_cursor = str(cursor + limit) if cursor + limit < len(items) else None
     return {"items": page, "nextCursor": next_cursor}

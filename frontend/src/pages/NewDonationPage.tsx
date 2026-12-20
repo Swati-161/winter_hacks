@@ -5,6 +5,7 @@ import { useApp } from '../app/AppContext'
 import { useToast } from '../app/ToastContext'
 import { Estimator } from '../components/Estimator'
 import { FoodItemFields } from '../components/FoodItemFields'
+import { ImageUpload } from '../components/ImageUpload'
 import { LocationFields } from '../components/LocationFields'
 import { Page } from '../components/Page'
 import { QuickPost } from '../components/QuickPost'
@@ -44,6 +45,7 @@ export function NewDonationPage() {
   }))
   const [checked, setChecked] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [imageKeys, setImageKeys] = useState<string[]>([])
   const { showError, clearToasts } = useToast()
   const idempotencyKey = useIdempotencyKey()
 
@@ -71,7 +73,7 @@ export function NewDonationPage() {
     setSubmitting(true)
     clearToasts()
     try {
-      const request = toRequest(values)
+      const request = toRequest(values, imageKeys)
       const response = await createDonation(request, idempotencyKey('create', request))
       await navigate(`/donor/donations/${encodeURIComponent(response.donationId)}`, {
         replace: true,
@@ -230,6 +232,8 @@ export function NewDonationPage() {
           <Section title="Pickup">
             <LocationFields value={values} check={check} onChange={set} />
           </Section>
+
+          <ImageUpload imageKeys={imageKeys} onChange={setImageKeys} />
 
           {check.size > 0 && (
             <label className="flex cursor-pointer items-start gap-3 rounded-3xl border border-green-strong bg-tag p-5">

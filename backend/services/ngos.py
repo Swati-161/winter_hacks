@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+import config
 from errors import ApiError, validation
+from validation import boolean, integer, version
 from services.serialize import public_ngo, self_ngo
 from store import get_store
 from timeutil import isoformat, utcnow
@@ -38,10 +40,28 @@ def patch_ngo(user: dict[str, Any], ngo_id: str, body: dict[str, Any]) -> dict[s
     ngo = get_store().get_ngo(ngo_id)
     if ngo is None:
         raise ApiError(404, "NOT_FOUND", "NGO not found.")
-    if "version" not in body:
-        raise validation("version is required", "version", "required")
-    if int(body["version"]) != int(ngo.get("version") or 1):
+    if version(body, int(ngo.get("version") or 1)) != int(ngo.get("version") or 1):
         raise ApiError(409, "CONFLICT", "NGO profile was updated by someone else. Reload and retry.")
+
+    for field in ("demandPlates", "capacityPlates"):
+        if field in body:
+            body = {**body, field: integer(body[field], field, minimum=0)}
+    if "needLevel" in body:
+        body = {**body, "needLevel": integer(body["needLevel"], "needLevel", minimum=1, maximum=3)}
+    for field in ("acceptsNonVeg", "active"):
+        if field in body:
+            boolean(body[field], field)
+    for field in ("storageCapabilities", "dietaryRestrictions"):
+        if field in body:
+            value = body[field]
+            if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+                raise validation(f"{field} must be a list of strings", field, "must be a list")
+    if "storageCapabilities" in body:
+        unknown = [item for item in body["storageCapabilities"] if item not in config.STORAGE_CONDITIONS]
+        if unknown:
+            raise validation("storageCapabilities contains an unknown storage condition", "storageCapabilities", "invalid")
+    if "phone" in body and body["phone"] is not None and not isinstance(body["phone"], str):
+        raise validation("phone must be text", "phone", "must be text")
 
     updatable = [
         "demandPlates",
@@ -60,8 +80,6 @@ def patch_ngo(user: dict[str, Any], ngo_id: str, body: dict[str, Any]) -> dict[s
             changed = True
     if not changed:
         raise validation("at least one field is required", None, "empty patch")
-    if int(ngo["needLevel"]) not in {1, 2, 3}:
-        raise validation("needLevel must be 1, 2, or 3", "needLevel", "invalid")
     if int(ngo["capacityPlates"]) < int(ngo.get("reservedPlates") or 0):
         raise validation("capacityPlates cannot be below reserved plates", "capacityPlates", "too small")
 

@@ -1,11 +1,18 @@
 import { createContext, useContext } from 'react'
-import type { AppConfig, Persona } from '../api'
+import type { AppConfig, CognitoSession, Persona } from '../api'
 
 export interface AppContextValue {
   config: AppConfig
   personas: Persona[]
   persona: Persona
   setPersona: (persona: Persona) => void
+  /** The signed-in Cognito account, or null when a demo persona is in use. */
+  session: CognitoSession | null
+  /** Signed in, but the account has no role yet. */
+  needsRole: boolean
+  /** Load the account again, for example after a role was assigned. */
+  reload: () => void
+  signOut: () => void
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)

@@ -6,17 +6,13 @@ from typing import Any
 
 import config
 from errors import validation
+from validation import integer, number
 
 
 def estimate_surplus(body: dict[str, Any]) -> dict[str, Any]:
     if "guestsAttended" not in body:
         raise validation("guestsAttended is required", "guestsAttended", "required")
-    try:
-        guests_attended = float(body["guestsAttended"])
-    except (TypeError, ValueError) as exc:
-        raise validation("guestsAttended must be a number", "guestsAttended", "must be a number") from exc
-    if guests_attended < 0:
-        raise validation("guestsAttended must be >= 0", "guestsAttended", "must be >= 0")
+    guests_attended = number(body["guestsAttended"], "guestsAttended", minimum=0)
 
     event_type = body.get("eventType")
     if event_type not in config.LEFTOVER_RATE:
@@ -24,9 +20,9 @@ def estimate_surplus(body: dict[str, Any]) -> dict[str, Any]:
 
     used_proxy = False
     if body.get("guestsCateredFor") is not None:
-        guests_catered = float(body["guestsCateredFor"])
+        guests_catered = number(body["guestsCateredFor"], "guestsCateredFor", minimum=0)
     elif body.get("guestsInvited") is not None:
-        guests_catered = float(body["guestsInvited"])
+        guests_catered = number(body["guestsInvited"], "guestsInvited", minimum=0)
         used_proxy = True
     else:
         guests_catered = guests_attended
@@ -40,7 +36,7 @@ def estimate_surplus(body: dict[str, Any]) -> dict[str, Any]:
     capped = False
     total_prepared = body.get("totalPlatesPrepared")
     if total_prepared is not None:
-        prepared = int(total_prepared)
+        prepared = integer(total_prepared, "totalPlatesPrepared", minimum=0)
         if estimated > prepared:
             estimated = prepared
             capped = True

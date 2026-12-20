@@ -7,6 +7,7 @@ import { Deadline } from '../components/Deadline'
 import { FoodBadges } from '../components/FoodBadges'
 import { MatchSourceBadge } from '../components/MatchSourceBadge'
 import { NgoProfile } from '../components/NgoProfile'
+import { RouteMap } from '../components/RouteMap'
 import { CardList, Page } from '../components/Page'
 import { ListSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
@@ -90,6 +91,12 @@ function AllocationCard({
             </p>
           )}
           <OfferActions allocation={allocation} run={run} />
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-green-strong">Show route</summary>
+            <div className="mt-2">
+              <RouteMap routeId={allocation.allocationId} />
+            </div>
+          </details>
         </>
       )}
 
@@ -113,6 +120,12 @@ function AllocationCard({
             </a>
           )}
           {status === 'accepted' && !volunteer && <SelfPickupAction allocation={allocation} run={run} />}
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-green-strong">Show route</summary>
+            <div className="mt-2">
+              <RouteMap routeId={allocation.allocationId} />
+            </div>
+          </details>
           <DeliverAction allocation={allocation} volunteer={volunteer} run={run} />
         </>
       )}

@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import timedelta
 from unittest.mock import patch
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -20,6 +21,7 @@ import config  # noqa: E402
 from app import handle_event  # noqa: E402
 from services import routes  # noqa: E402
 from store import LocalStore, get_store, seed_if_needed, set_store  # noqa: E402
+from timeutil import isoformat, utcnow  # noqa: E402
 
 ADMIN = {
     "X-FeastForward-Demo": "true",
@@ -84,7 +86,7 @@ class RoadRouteTests(unittest.TestCase):
                 "foodItems": [{"name": "dal", "isVeg": True}],
                 "plates": 20,
                 "category": "cooked",
-                "cookedAt": "2026-12-20T04:00:00.000Z",
+                "cookedAt": isoformat(utcnow() - timedelta(minutes=20)),
                 "storageCondition": "hot_held",
                 "handlingHistory": {"keptCovered": True, "temperatureC": 64, "reheated": False, "notes": ""},
                 "untouchedConfirmed": True,

@@ -7,14 +7,14 @@ from typing import Any
 from errors import ApiError
 from store import get_store
 from timeutil import isoformat, utcnow
+from validation import pagination
 
 
 def list_notifications(user: dict[str, Any], query: dict[str, str]) -> dict[str, Any]:
     items = get_store().list_notifications(user["userId"])
     items.sort(key=lambda item: item.get("createdAt") or "", reverse=True)
     unread = sum(1 for item in items if not item.get("readAt"))
-    limit = min(int(query.get("limit") or 20), 50)
-    cursor = int(query.get("cursor") or 0)
+    limit, cursor = pagination(query)
     page = items[cursor : cursor + limit]
     payload = []
     for item in page:

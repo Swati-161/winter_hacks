@@ -8,7 +8,8 @@ from errors import ApiError, validation
 from services.events import notify, user_for_volunteer
 from services.travel import road_estimates_to_destination
 from store import get_store
-from timeutil import isoformat, utcnow
+from timeutil import isoformat, require_aware_iso, utcnow
+from validation import boolean, integer, number, text, version
 
 
 def volunteer_view(volunteer: dict[str, Any]) -> dict[str, Any]:
@@ -41,17 +42,20 @@ def create_volunteer(user: dict[str, Any], body: dict[str, Any]) -> dict[str, An
     store = get_store()
     if store.get_volunteer(volunteer_id):
         raise ApiError(409, "CONFLICT", "Volunteer profile already exists.")
-    name = (body.get("name") or user.get("displayName") or "").strip()
-    if not name:
-        raise validation("name is required", "name", "required")
-    try:
-        lat = float(body["lat"])
-        lng = float(body["lng"])
-        capacity = int(body["vehicleCapacityPlates"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise validation("lat, lng, and vehicleCapacityPlates are required", "vehicleCapacityPlates", "required") from exc
-    if capacity < 1:
-        raise validation("vehicleCapacityPlates must be >= 1", "vehicleCapacityPlates", "must be >= 1")
+    name = text(body.get("name") or user.get("displayName") or "", "name")
+    for field in ("lat", "lng", "vehicleCapacityPlates"):
+        if field not in body:
+            raise validation("lat, lng, and vehicleCapacityPlates are required", field, "required")
+    lat = number(body["lat"], "lat", -90, 90)
+    lng = number(body["lng"], "lng", -180, 180)
+    capacity = integer(body["vehicleCapacityPlates"], "vehicleCapacityPlates", minimum=1)
+    if "available" in body:
+        boolean(body["available"], "available")
+    for field in ("availabilityStart", "availabilityEnd"):
+        if body.get(field) is not None:
+            if not isinstance(body[field], str):
+                raise validation(f"{field} must be an ISO 8601 timestamp with a timezone", field, "invalid timestamp")
+            require_aware_iso(body[field], field)
     volunteer = {
         "volunteerId": volunteer_id,
         "name": name,
@@ -83,17 +87,27 @@ def patch_me(user: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
     volunteer = store.get_volunteer(volunteer_id)
     if volunteer is None:
         raise ApiError(404, "NOT_FOUND", "Volunteer profile not found.")
-    if "version" not in body:
-        raise validation("version is required", "version", "required")
-    if int(body["version"]) != int(volunteer.get("version") or 1):
+    if version(body, int(volunteer.get("version") or 1)) != int(volunteer.get("version") or 1):
         raise ApiError(409, "CONFLICT", "Volunteer profile was updated. Reload and retry.")
-    changed = False
-    for field in ["lat", "lng", "available", "vehicleCapacityPlates", "availabilityStart", "availabilityEnd"]:
+    updates: dict[str, Any] = {}
+    if "lat" in body:
+        updates["lat"] = number(body["lat"], "lat", -90, 90)
+    if "lng" in body:
+        updates["lng"] = number(body["lng"], "lng", -180, 180)
+    if "available" in body:
+        updates["available"] = boolean(body["available"], "available")
+    if "vehicleCapacityPlates" in body:
+        updates["vehicleCapacityPlates"] = integer(body["vehicleCapacityPlates"], "vehicleCapacityPlates", minimum=0)
+    for field in ("availabilityStart", "availabilityEnd"):
         if field in body:
-            volunteer[field] = body[field]
-            changed = True
-    if not changed:
+            if body[field] is not None:
+                if not isinstance(body[field], str):
+                    raise validation(f"{field} must be an ISO 8601 timestamp with a timezone", field, "invalid timestamp")
+                require_aware_iso(body[field], field)
+            updates[field] = body[field]
+    if not updates:
         raise validation("at least one field is required", None, "empty patch")
+    volunteer.update(updates)
     if int(volunteer["vehicleCapacityPlates"]) < int(volunteer.get("reservedPlates") or 0):
         raise validation("vehicleCapacityPlates cannot be below reserved plates", "vehicleCapacityPlates", "too small")
     volunteer["version"] = int(volunteer.get("version") or 1) + 1

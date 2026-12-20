@@ -108,7 +108,7 @@ CORS_ORIGINS = [
     origin.strip()
     for origin in _str(
         "CORS_ORIGINS",
-        "http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173",
+        "http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173,https://main.d8tl2bvi8vodt.amplifyapp.com",
     ).split(",")
     if origin.strip()
 ]

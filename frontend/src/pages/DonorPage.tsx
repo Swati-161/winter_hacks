@@ -9,7 +9,7 @@ import { ListSkeleton } from '../components/Skeleton'
 import { StatusBadge } from '../components/StatusBadge'
 import { Arrow } from '../components/ui/arrow'
 import { buttonClass } from '../components/ui/buttonClass'
-import { isClosed } from '../lib/donationStatus'
+import { isClosed, unallocatedText } from '../lib/donationStatus'
 
 /** The most the API returns in one page. */
 const LIMIT = 50
@@ -45,6 +45,14 @@ export function DonorPage() {
                   <p>
                     {item.plates} plates: {item.foodItems.map((food) => food.name).join(', ')}
                   </p>
+                  {item.deliveredPlates > 0 && item.deliveredPlates < item.plates && (
+                    <p className="text-sm">
+                      {item.deliveredPlates} of {item.plates} plates delivered
+                    </p>
+                  )}
+                  {item.remainingPlates > 0 && item.status !== 'needs_review' && item.status !== 'delivered' && (
+                    <p className="text-sm font-medium">{unallocatedText(item)}</p>
+                  )}
                   <p className="text-sm text-muted">{item.addressText}</p>
                   {item.safeUntil && !isClosed(item.status) ? (
                     <Countdown safeUntil={item.safeUntil} serverTime={item.serverTime} />

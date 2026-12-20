@@ -14,6 +14,7 @@ from services.serialize import allocation_view, donation_view
 from services.volunteers import assign_volunteer
 from store import get_store
 from timeutil import isoformat, utcnow
+from validation import integer, pagination, text
 
 
 def _visible(user: dict[str, Any], allocation: dict[str, Any]) -> bool:
@@ -37,8 +38,7 @@ def list_allocations(user: dict[str, Any], query: dict[str, str]) -> dict[str, A
     if query.get("status"):
         items = [item for item in items if item["status"] == query["status"]]
     items.sort(key=lambda item: item.get("createdAt") or item.get("matchedAt") or "", reverse=True)
-    limit = min(int(query.get("limit") or 20), 50)
-    cursor = int(query.get("cursor") or 0)
+    limit, cursor = pagination(query)
     page = items[cursor : cursor + limit]
     next_cursor = str(cursor + limit) if cursor + limit < len(items) else None
     return {
@@ -109,7 +109,9 @@ def accept_allocation(user: dict[str, Any], allocation_id: str) -> dict[str, Any
 
 
 def reject_allocation(user: dict[str, Any], allocation_id: str, body: dict[str, Any]) -> dict[str, Any]:
-    reason = (body.get("reason") or "").strip()
+    if body.get("reason") is not None and not isinstance(body.get("reason"), str):
+        raise validation("reason must be text", "reason", "must be text")
+    reason = text(body.get("reason"), "reason", required=False)
     if len(reason) < 3 or len(reason) > 280:
         raise validation("reason must be 3 to 280 characters", "reason", "length")
     allocation, donation = _load_owned(user, allocation_id)
@@ -198,15 +200,10 @@ def allocation_after_logistics(allocation_id: str, action: str) -> dict[str, Any
 
 def deliver_allocation(user: dict[str, Any], allocation_id: str, body: dict[str, Any]) -> dict[str, Any]:
     allocation, donation = _load_owned(user, allocation_id)
-    try:
-        delivered_plates = int(body["deliveredPlates"])
-        people_fed = int(body["peopleFed"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise validation("deliveredPlates and peopleFed are required integers", "deliveredPlates", "required") from exc
-    if delivered_plates < 1:
-        raise validation("deliveredPlates must be >= 1", "deliveredPlates", "must be >= 1")
-    if people_fed < 0:
-        raise validation("peopleFed must be >= 0", "peopleFed", "must be >= 0")
+    if "deliveredPlates" not in body or "peopleFed" not in body:
+        raise validation("deliveredPlates and peopleFed are required integers", "deliveredPlates", "required")
+    delivered_plates = integer(body["deliveredPlates"], "deliveredPlates", minimum=1)
+    people_fed = integer(body["peopleFed"], "peopleFed", minimum=0)
     if delivered_plates > int(allocation["allocatedPlates"]):
         raise validation("deliveredPlates cannot exceed allocatedPlates", "deliveredPlates", "too large")
     if allocation["status"] == "delivered":
