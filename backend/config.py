@@ -49,6 +49,7 @@ IDEMPOTENCY_TABLE = _str("IDEMPOTENCY_TABLE", "feastforward-idempotency")
 VOLUNTEERS_TABLE = _str("VOLUNTEERS_TABLE", "feastforward-volunteers")
 NOTIFICATIONS_TABLE = _str("NOTIFICATIONS_TABLE", "feastforward-notifications")
 AGENT_EVENTS_TABLE = _str("AGENT_EVENTS_TABLE", "feastforward-agent-events")
+REGISTRATION_REQUESTS_TABLE = _str("REGISTRATION_REQUESTS_TABLE", "feastforward-registration-requests")
 
 COGNITO_USER_POOL_ID = _str("COGNITO_USER_POOL_ID", "")
 COGNITO_CLIENT_ID = _str("COGNITO_CLIENT_ID", "")

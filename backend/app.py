@@ -159,6 +159,8 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
             raise ApiError(404, "NOT_FOUND", "Demo personas are disabled.")
         items = []
         for persona in get_store().list_users():
+            if persona.get("cognitoUser") or not persona.get("role"):
+                continue
             items.append(
                 {
                     "userId": persona["userId"],
@@ -247,6 +249,19 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
     if method == "GET" and path == "/command-centre":
         return 200, get_command_centre(user)
 
+    if method == "GET" and path == "/registrations/requests":
+        from services.registration import list_requests
+
+        return 200, list_requests(user, query)
+    if method == "POST" and path.startswith("/registrations/requests/") and path.endswith("/approve") and path.count("/") == 4:
+        from services.registration import approve_request
+
+        return 200, approve_request(user, path.split("/")[3])
+    if method == "POST" and path.startswith("/registrations/requests/") and path.endswith("/reject") and path.count("/") == 4:
+        from services.registration import reject_request
+
+        return 200, reject_request(user, path.split("/")[3], body)
+
     later = (
         path.startswith("/routes/")
         or path in {"/uploads/presign", "/command-centre"}
@@ -254,6 +269,39 @@ def _route(method: str, path: str, user: dict[str, Any] | None, query: dict[str,
     if later:
         raise ApiError(404, "NOT_FOUND", "This endpoint is not available in Phase 2.")
     raise ApiError(404, "NOT_FOUND", "Route not found.")
+
+
+APPLICANT_PATHS = {
+    ("POST", "/registrations/donor"),
+    ("POST", "/registrations/requests"),
+    ("GET", "/registrations/me"),
+}
+
+
+def _registration_applicant(
+    method: str, path: str, headers: dict[str, str], body: dict[str, Any]
+) -> tuple[int, Any] | None:
+    if (method, path) not in APPLICANT_PATHS:
+        return None
+    authorization = None
+    for key, value in headers.items():
+        if key.lower() == "authorization":
+            authorization = value
+            break
+    if not authorization:
+        raise ApiError(401, "UNAUTHORIZED", "Registration requires a Cognito ID token.")
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise ApiError(401, "UNAUTHORIZED", "Authorization must use a Bearer token.")
+    from cognito_auth import registration_identity
+    from services.registration import register_donor, registration_status, submit_request
+
+    identity = registration_identity(token.strip())
+    if method == "POST" and path == "/registrations/donor":
+        return 200, register_donor(identity, body)
+    if method == "POST" and path == "/registrations/requests":
+        return 201, submit_request(identity, body)
+    return 200, registration_status(identity)
 
 
 def handle_event(event: dict[str, Any]) -> dict[str, Any]:
@@ -283,6 +331,9 @@ def _handle_event(event: dict[str, Any]) -> dict[str, Any]:
             key = unquote(path[len("/uploads/file/"):])
             return _response(200, store_local_upload(key, query, headers, content), headers)
         body = _body(event) if method in {"POST", "PATCH", "PUT"} else {}
+        registration = _registration_applicant(method, path, headers, body)
+        if registration is not None:
+            return _response(registration[0], registration[1], headers)
         public = (method, path) in PUBLIC_PATHS
         user = None if public else authenticate(headers, required=True)
         status, payload = _route(method, path, user, query, body, headers)

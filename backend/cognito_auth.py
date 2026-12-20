@@ -130,6 +130,23 @@ def user_from_claims(claims: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def registration_identity(token: str) -> dict[str, Any]:
+    """Identify a Cognito user for registration, including users who have no role group yet."""
+    if not config.COGNITO_USER_POOL_ID or not config.COGNITO_CLIENT_ID:
+        raise ApiError(503, "REGISTRATION_UNAVAILABLE", "Cognito registration is not configured on this API.")
+    claims = verify_id_token(token)
+    verified = claims.get("email_verified")
+    if verified not in {True, "true"}:
+        raise ApiError(403, "FORBIDDEN", "Confirm your email address before registering.")
+    display_name = claims.get("name") or claims.get("email") or claims["sub"]
+    return {
+        "userId": claims["sub"],
+        "username": claims.get("cognito:username") or claims["sub"],
+        "email": claims.get("email"),
+        "displayName": display_name,
+    }
+
+
 def authenticate_bearer(token: str) -> dict[str, Any]:
     if not config.COGNITO_USER_POOL_ID or not config.COGNITO_CLIENT_ID:
         raise ApiError(401, "UNAUTHORIZED", "Cognito auth is not enabled in this phase. Use demo headers.")

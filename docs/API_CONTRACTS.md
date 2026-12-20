@@ -435,6 +435,12 @@ Same as public, plus:
 | P3 | POST | `/uploads/presign` | donor |
 | P3 | GET | `/routes/{id}` | volunteer, involved NGO, admin |
 | P3 | GET | `/command-centre` | admin |
+| Registration | POST | `/registrations/donor` | Cognito user with confirmed email and no role |
+| Registration | POST | `/registrations/requests` | Cognito user with confirmed email and no role |
+| Registration | GET | `/registrations/me` | Cognito user with confirmed email |
+| Registration | GET | `/registrations/requests` | admin |
+| Registration | POST | `/registrations/requests/{id}/approve` | admin |
+| Registration | POST | `/registrations/requests/{id}/reject` | admin |
 
 Internal agent tools are **not** public HTTP endpoints.
 
@@ -1416,3 +1422,219 @@ If a field must change:
 3. Only then change code.
 
 Do not invent extra query params or rename fields in the UI layer.
+
+---
+
+## 20. Registration endpoints
+
+Contract addition, 2026-12-20. These endpoints add the registration workflow. Existing endpoint shapes are unchanged.
+
+The registration page lets a person choose donor, NGO, or volunteer. There is no admin registration option.
+
+The frontend creates the account with Cognito sign-up and confirms the email with the Cognito verification code. After confirmation, the user signs in with Cognito and sends the ID token:
+
+```http
+Authorization: Bearer <Cognito ID token>
+```
+
+The three applicant endpoints accept this token even when the account has no role group. The email must be confirmed. Demo persona headers are not accepted on these three endpoints.
+
+Cognito user pool: `ap-south-1_thFZSeelY`. App client: `16gufame1b3mltqkhujaa7o1i9`. Region: `ap-south-1`.
+
+After a role is assigned, the current ID token does not contain the new group. The frontend must refresh the Cognito session, or sign in again, before calling role-protected endpoints. Responses from donor registration include `refreshTokenRequired: true`.
+
+### Registration page questions
+
+Donor, button **Register as donor**:
+
+- name
+- email, entered during Cognito sign-up
+- password, entered during Cognito sign-up
+
+NGO, request for FeastForward approval:
+
+- organisation name
+- contact person
+- email, entered during Cognito sign-up
+- phone
+- address
+- location: latitude and longitude
+- whether the NGO accepts non-vegetarian food
+- storage capabilities
+
+Volunteer, request for FeastForward approval:
+
+- name
+- email, entered during Cognito sign-up
+- phone
+- address
+- location: latitude and longitude
+
+NGO capacity and demand are not asked during registration. Volunteer availability and vehicle capacity are not asked during registration. The approved NGO or volunteer sets those values later on its profile.
+
+### 20.1 `POST /registrations/donor`
+
+Adds the signed-in account to the Cognito `donor` group immediately.
+
+**Body**
+
+```json
+{ "name": "New Donor" }
+```
+
+`name` is optional.
+
+**200**
+
+```json
+{
+  "userId": "cognito-sub",
+  "role": "donor",
+  "status": "approved",
+  "displayName": "New Donor",
+  "refreshTokenRequired": true
+}
+```
+
+Calling it again for an account that is already a donor returns the same 200 response.
+
+**409** if the account already has another role, or if it has a pending NGO or volunteer request.
+
+### 20.2 `POST /registrations/requests`
+
+Creates a pending NGO or volunteer request. The account receives no role until an admin approves the request.
+
+**NGO body**
+
+```json
+{
+  "requestedRole": "ngo",
+  "organisationName": "New Hope Kitchen",
+  "contactPerson": "Asha Rao",
+  "phone": "9999900123",
+  "addressText": "Sector 62, Noida",
+  "lat": 28.62,
+  "lng": 77.36,
+  "acceptsNonVeg": false,
+  "storageCapabilities": ["refrigerated", "room_temp"]
+}
+```
+
+**Volunteer body**
+
+```json
+{
+  "requestedRole": "volunteer",
+  "name": "New Volunteer",
+  "phone": "9999900456",
+  "addressText": "Lajpat Nagar, New Delhi",
+  "lat": 28.57,
+  "lng": 77.24
+}
+```
+
+**201:** registration request object, shown in §20.7.
+
+**400** if a required field is missing or invalid. `capacityPlates`, `demandPlates`, `available`, `availabilityStart`, `availabilityEnd`, and `vehicleCapacityPlates` are rejected because those values are set on the profile after approval.
+
+**403** if `requestedRole` is `admin`.
+
+**409** if the account already has a role or already has a pending request.
+
+### 20.3 `GET /registrations/me`
+
+Returns the caller's current role and latest registration request.
+
+**200**
+
+```json
+{
+  "userId": "cognito-sub",
+  "email": "person@example.com",
+  "role": null,
+  "request": { "requestId": "reg_01", "status": "pending" }
+}
+```
+
+`request` is `null` when the account has never submitted a request. The object in `request` has the fields in §20.7. `role` is `null` while the account has no role group.
+
+### 20.4 `GET /registrations/requests`
+
+Admin only. Optional query parameters: `status=pending|approved|rejected` and `requestedRole=ngo|volunteer`.
+
+**200**
+
+```json
+{ "items": [] }
+```
+
+Each item is a registration request object from §20.7. Items are ordered by `createdAt`, oldest first.
+
+**403** for other roles.
+
+### 20.5 `POST /registrations/requests/{id}/approve`
+
+Admin only. Approves a pending request.
+
+For an NGO request, the backend creates an NGO record with `capacityPlates: 0` and `demandPlates: 0`, sets `custom:ngoId`, and adds the account to the `ngo` group. The NGO sets capacity and demand later with `PATCH /ngos/{id}`.
+
+For a volunteer request, the backend creates a volunteer profile with `available: false` and `vehicleCapacityPlates: 0`, sets `custom:volunteerId`, and adds the account to the `volunteer` group. The volunteer sets availability and vehicle capacity later with `PATCH /volunteers/me`.
+
+**200:** registration request object with `status: "approved"` and the assigned `ngoId` or `volunteerId`.
+
+**404** if the request does not exist. **409** if the request is no longer pending, or if the account already has a different role.
+
+### 20.6 `POST /registrations/requests/{id}/reject`
+
+Admin only.
+
+**Body**
+
+```json
+{ "reason": "Phone number could not be confirmed." }
+```
+
+`reason` is optional and can contain at most 280 characters.
+
+**200:** registration request object with `status: "rejected"` and `rejectionReason`.
+
+The rejected account receives no role. It can submit a new request or register as a donor.
+
+### 20.7 Registration request object
+
+```json
+{
+  "requestId": "reg_01",
+  "userId": "cognito-sub",
+  "email": "person@example.com",
+  "requestedRole": "ngo",
+  "status": "pending",
+  "details": {
+    "organisationName": "New Hope Kitchen",
+    "contactPerson": "Asha Rao",
+    "phone": "9999900123",
+    "addressText": "Sector 62, Noida",
+    "lat": 28.62,
+    "lng": 77.36,
+    "acceptsNonVeg": false,
+    "storageCapabilities": ["refrigerated", "room_temp"]
+  },
+  "createdAt": "2026-12-20T04:30:00.000Z",
+  "updatedAt": "2026-12-20T04:30:00.000Z",
+  "reviewedBy": null,
+  "reviewedAt": null,
+  "rejectionReason": null,
+  "ngoId": null,
+  "volunteerId": null
+}
+```
+
+`status` is `pending`, `approved`, or `rejected`. For a volunteer request, `details` contains `name`, `phone`, `addressText`, `lat`, and `lng`.
+
+### Registration errors
+
+| HTTP | `code` | When |
+| --- | --- | --- |
+| 401 | `UNAUTHORIZED` | Missing or invalid Cognito ID token |
+| 403 | `FORBIDDEN` | Email not confirmed, admin role requested, or caller is not an admin |
+| 503 | `REGISTRATION_UNAVAILABLE` | Cognito is not configured on this API, including the local API unless Cognito IDs are set |

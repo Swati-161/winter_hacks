@@ -69,6 +69,9 @@ class Store(Protocol):
     def put_notification(self, item: dict[str, Any]) -> None: ...
     def list_agent_events(self, donation_id: str) -> list[dict[str, Any]]: ...
     def put_agent_event(self, item: dict[str, Any]) -> None: ...
+    def get_registration_request(self, request_id: str) -> dict[str, Any] | None: ...
+    def list_registration_requests(self) -> list[dict[str, Any]]: ...
+    def put_registration_request(self, item: dict[str, Any]) -> None: ...
     def is_empty(self) -> bool: ...
     def volunteers_empty(self) -> bool: ...
 
@@ -86,6 +89,7 @@ class LocalStore:
         self.volunteers: dict[str, dict[str, Any]] = {}
         self.notifications: dict[str, dict[str, Any]] = {}
         self.agent_events: dict[str, dict[str, Any]] = {}
+        self.registration_requests: dict[str, dict[str, Any]] = {}
         if persist:
             self._load()
 
@@ -102,6 +106,7 @@ class LocalStore:
         self.volunteers = payload.get("volunteers", {})
         self.notifications = payload.get("notifications", {})
         self.agent_events = payload.get("agentEvents", {})
+        self.registration_requests = payload.get("registrationRequests", {})
 
     def _save(self) -> None:
         if not self.persist:
@@ -115,6 +120,7 @@ class LocalStore:
             "volunteers": self.volunteers,
             "notifications": self.notifications,
             "agentEvents": self.agent_events,
+            "registrationRequests": self.registration_requests,
         }
         tmp_path = f"{self.path}.tmp"
         with open(tmp_path, "w", encoding="utf-8") as handle:
@@ -228,6 +234,19 @@ class LocalStore:
             self.agent_events[item["eventId"]] = deepcopy(item)
             self._save()
 
+    def get_registration_request(self, request_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            return self._clone(self.registration_requests.get(request_id))
+
+    def list_registration_requests(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [deepcopy(item) for item in self.registration_requests.values()]
+
+    def put_registration_request(self, item: dict[str, Any]) -> None:
+        with self._lock:
+            self.registration_requests[item["requestId"]] = deepcopy(item)
+            self._save()
+
     def is_empty(self) -> bool:
         with self._lock:
             return not self.users and not self.ngos
@@ -250,6 +269,7 @@ class DynamoStore:
         self.volunteers = resource.Table(config.VOLUNTEERS_TABLE)
         self.notifications = resource.Table(config.NOTIFICATIONS_TABLE)
         self.agent_events = resource.Table(config.AGENT_EVENTS_TABLE)
+        self.registration_requests = resource.Table(config.REGISTRATION_REQUESTS_TABLE)
 
     def _get(self, table: Any, key: dict[str, str]) -> dict[str, Any] | None:
         item = table.get_item(Key=key).get("Item")
@@ -357,6 +377,16 @@ class DynamoStore:
     def put_agent_event(self, item: dict[str, Any]) -> None:
         self.agent_events.put_item(Item=to_dynamo(item))
         self._invalidate(self.agent_events)
+
+    def get_registration_request(self, request_id: str) -> dict[str, Any] | None:
+        return self._get(self.registration_requests, {"requestId": request_id})
+
+    def list_registration_requests(self) -> list[dict[str, Any]]:
+        return self._scan(self.registration_requests)
+
+    def put_registration_request(self, item: dict[str, Any]) -> None:
+        self.registration_requests.put_item(Item=to_dynamo(item))
+        self._invalidate(self.registration_requests)
 
     def is_empty(self) -> bool:
         return not self.list_users() and not self.list_ngos()

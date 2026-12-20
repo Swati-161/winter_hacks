@@ -25,6 +25,7 @@ Globals:
         VOLUNTEERS_TABLE: !Ref VolunteersTable
         NOTIFICATIONS_TABLE: !Ref NotificationsTable
         AGENT_EVENTS_TABLE: !Ref AgentEventsTable
+        REGISTRATION_REQUESTS_TABLE: !Ref RegistrationRequestsTable
         RESPONSE_TIMEOUT_MINUTES: "2"
         BEDROCK_MODEL_ID: !Ref BedrockModelId
         COGNITO_USER_POOL_ID: !Ref UserPool
@@ -90,6 +91,15 @@ Resources:
             TableName: !Ref NotificationsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref AgentEventsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RegistrationRequestsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminAddUserToGroup
+                - cognito-idp:AdminListGroupsForUser
+                - cognito-idp:AdminUpdateUserAttributes
+              Resource: !GetAtt UserPool.Arn
         - Statement:
             - Effect: Allow
               Action:
@@ -164,6 +174,11 @@ Resources:
         - ALLOW_USER_PASSWORD_AUTH
         - ALLOW_REFRESH_TOKEN_AUTH
       PreventUserExistenceErrors: ENABLED
+      # Users may update their email and name. Role links custom:ngoId and
+      # custom:volunteerId are written only by the backend after admin approval.
+      WriteAttributes:
+        - email
+        - name
 
   DonorGroup:
     Type: AWS::Cognito::UserPoolGroup
@@ -302,6 +317,17 @@ Resources:
         - AttributeName: notificationId
           KeyType: RANGE
 
+  RegistrationRequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: requestId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: requestId
+          KeyType: HASH
+
   AgentEventsTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -337,6 +363,8 @@ Outputs:
     Value: !Ref NotificationsTable
   AgentEventsTableName:
     Value: !Ref AgentEventsTable
+  RegistrationRequestsTableName:
+    Value: !Ref RegistrationRequestsTable
   UploadBucketName:
     Value: !Ref UploadBucket
   UserPoolId:
