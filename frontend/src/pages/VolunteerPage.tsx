@@ -53,7 +53,7 @@ function TaskCard({ task, serverTime, run }: { task: VolunteerTask; serverTime: 
   const pickedUp = task.status === 'picked_up'
   return (
     <div className="grid gap-3">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <h3 className="text-lg font-bold">
           {task.allocatedPlates} plates
           {task.etaMinutes !== null && (
@@ -77,7 +77,7 @@ function TaskCard({ task, serverTime, run }: { task: VolunteerTask; serverTime: 
       {(waitingForPickup(task) || pickedUp) && (
         <>
           {task.safeUntil && (
-            <Countdown label="Redistribution deadline" safeUntil={task.safeUntil} serverTime={serverTime} />
+            <Countdown safeUntil={task.safeUntil} serverTime={serverTime} />
           )}
           <p className="text-sm">{task.handlingNotes}</p>
           <RouteMap routeId={task.taskId} pickup={pickup} dropoff={dropoff} />

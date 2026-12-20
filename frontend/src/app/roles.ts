@@ -20,6 +20,6 @@ export const navItems = [
   { to: '/ngo', label: 'NGO', role: 'ngo' },
   { to: '/volunteer', label: 'Volunteer', role: 'volunteer' },
   { to: '/admin', label: 'Command centre', role: 'admin' },
-  { to: '/admin/registrations', label: 'Requests', role: 'admin' },
+  { to: '/admin/registrations', label: 'Registrations', role: 'admin' },
   { to: '/impact', label: 'Impact' },
 ] satisfies { to: string; label: string; role?: Role }[]

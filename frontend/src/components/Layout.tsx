@@ -11,11 +11,13 @@ import { Badge } from './ui/badge'
 export function Layout() {
   const { persona, session, needsRole, signOut } = useApp()
   const { pathname } = useLocation()
-  // Demo personas can open every view. A signed-in account only sees its own role.
+  // Donor, NGO and volunteer demo personas can open each other's views. Admins and signed-in
+  // accounts only see their own role, which keeps the phone tab bar short.
+  const ownRoleOnly = session !== null || persona.role === 'admin'
   const items = navItems.filter((item) => {
     if (needsRole) return false
-    if (!session) return 'role' in item && item.role === 'admin' ? persona.role === 'admin' : true
-    return !('role' in item) || item.role === persona.role
+    if (!('role' in item)) return true
+    return ownRoleOnly ? item.role === persona.role : item.role !== 'admin'
   })
 
   return (
@@ -39,7 +41,7 @@ export function Layout() {
                   end={item.to === '/admin'}
                   className={({ isActive }) =>
                     cn(
-                      'flex min-h-14 flex-1 items-center justify-center border-t-4 px-1 text-xs font-semibold tracking-[0.08em] uppercase md:min-h-11 md:flex-none md:rounded-full md:border-0 md:px-2.5 md:text-[13px] lg:px-4',
+                      'flex min-h-14 flex-1 items-center justify-center border-t-4 px-1 text-center text-xs font-semibold tracking-[0.08em] uppercase md:min-h-11 md:flex-none md:rounded-full md:border-0 md:px-2.5 md:text-[13px] lg:px-4',
                       isActive
                         ? 'border-green-strong text-ink md:bg-tag md:text-tag-ink'
                         : 'border-transparent md:hover:bg-card',
@@ -67,27 +69,14 @@ export function Layout() {
                 </div>
               ) : (
                 <>
-                  <Link to="/signin" className="hidden min-h-11 items-center px-2 text-[13px] font-semibold tracking-[0.08em] uppercase underline sm:inline-flex">
+                  <Link to="/signin" className="hidden min-h-11 shrink-0 items-center px-2 text-[13px] font-semibold tracking-[0.08em] uppercase underline lg:inline-flex">
                     Sign in
-                  </Link>
-                  <Link to="/register" className="hidden min-h-11 items-center rounded-full bg-green px-4 text-[13px] font-semibold tracking-[0.08em] text-ink uppercase hover:bg-green-hover sm:inline-flex">
-                    Register
                   </Link>
                   <PersonaSwitcher />
                 </>
               )}
             </div>
           </div>
-          {!session && (
-            <div className="mx-auto flex max-w-7xl justify-end gap-4 px-4 pb-2 sm:hidden">
-              <Link to="/signin" className="inline-flex min-h-11 items-center text-[13px] font-semibold tracking-[0.08em] uppercase underline">
-                Sign in
-              </Link>
-              <Link to="/register" className="inline-flex min-h-11 items-center rounded-full bg-green px-4 text-[13px] font-semibold tracking-[0.08em] text-ink uppercase">
-                Register
-              </Link>
-            </div>
-          )}
         </div>
       </header>
       {/* Keyed by persona: switching remounts the page, so no one sees another persona's data. */}
@@ -95,6 +84,19 @@ export function Layout() {
         <ErrorBoundary key={pathname}>
           <Outlet />
         </ErrorBoundary>
+        {!session && (
+          <p className="mt-12 text-center text-sm text-muted">
+            You are using a demo persona, no account needed. Have an account?{' '}
+            <Link to="/signin" className="inline-block py-2 font-semibold text-ink underline">
+              Sign in
+            </Link>{' '}
+            or{' '}
+            <Link to="/register" className="inline-block py-2 font-semibold text-ink underline">
+              register
+            </Link>
+            .
+          </p>
+        )}
       </main>
     </>
   )

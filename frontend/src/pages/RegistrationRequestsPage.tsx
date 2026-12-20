@@ -44,10 +44,10 @@ function RequestCard({ request, run }: { request: RegistrationRequest; run: RunA
 
   return (
     <div className="grid gap-3">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-lg font-semibold">{title}</h3>
-          <p className="text-sm text-muted">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-lg font-bold break-words">{title}</h3>
+          <p className="text-sm break-words text-muted">
             {request.requestedRole === 'ngo' ? 'NGO' : 'Volunteer'} request
             {request.email ? `, ${request.email}` : ''}
           </p>
@@ -58,7 +58,7 @@ function RequestCard({ request, run }: { request: RegistrationRequest; run: RunA
         {Object.entries(request.details).map(([key, value]) => (
           <div key={key} className="contents">
             <dt className="text-muted">{labels[key] ?? humanize(key)}</dt>
-            <dd>{detailText(value)}</dd>
+            <dd className="min-w-0 break-words">{detailText(value)}</dd>
           </div>
         ))}
         <dt className="text-muted">Sent</dt>
@@ -113,7 +113,7 @@ export function RegistrationRequestsPage() {
 
   return (
     <Page eyebrow="Admin" title="Registration requests" intro="Approve or reject NGO and volunteer registration requests.">
-      <Field label="Show" className="mb-4 max-w-xs">
+      <Field label="Show" className="mb-6 max-w-xs">
         <Select value={status} onChange={(event) => setStatus(event.target.value)}>
           <option value="pending">Pending</option>
           <option value="approved">Approved</option>

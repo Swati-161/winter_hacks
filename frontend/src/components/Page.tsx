@@ -36,11 +36,13 @@ export function CardList<T>({
   items,
   itemKey,
   empty,
+  cardClassName,
   children,
 }: {
   items: T[]
   itemKey: (item: T) => string
   empty: string
+  cardClassName?: string
   children: (item: T) => ReactNode
 }) {
   if (items.length === 0) return <Card className="border-dashed text-center text-muted">{empty}</Card>
@@ -48,7 +50,7 @@ export function CardList<T>({
     <ul className="grid gap-4 md:grid-cols-2">
       {items.map((item) => (
         <li key={itemKey(item)}>
-          <Card className="h-full">{children(item)}</Card>
+          <Card className={cn('h-full', cardClassName)}>{children(item)}</Card>
         </li>
       ))}
     </ul>

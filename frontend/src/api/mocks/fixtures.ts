@@ -241,7 +241,7 @@ export const tasks: VolunteerTask[] = [
     allocatedPlates: 50,
     etaMinutes: 22,
     safeUntil: minutesFromLoad(205),
-    handlingNotes: 'Keep covered. Deliver before operational deadline.',
+    handlingNotes: 'Keep covered. Deliver before the redistribution deadline.',
   },
 ]
 

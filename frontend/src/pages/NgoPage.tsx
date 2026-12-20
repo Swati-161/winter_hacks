@@ -7,6 +7,7 @@ import { Deadline } from '../components/Deadline'
 import { FoodBadges } from '../components/FoodBadges'
 import { MatchSourceBadge } from '../components/MatchSourceBadge'
 import { NgoProfile } from '../components/NgoProfile'
+import { Plates } from '../components/Plates'
 import { RouteMap } from '../components/RouteMap'
 import { CardList, Page } from '../components/Page'
 import { ListSkeleton } from '../components/Skeleton'
@@ -63,16 +64,16 @@ function AllocationCard({
 
   return (
     <div className="grid gap-2">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <h3 className="text-lg font-bold">{donation.donorName}</h3>
         <StatusBadge status={status} />
       </div>
+      <Plates count={allocation.allocatedPlates} />
       <FoodBadges items={donation.foodItems} />
-      <p>
-        <strong>{allocation.allocatedPlates}</strong> plates
+      <p className="text-sm text-muted">
+        {donation.addressText}
         {open && allocation.routeEtaMinutes !== null && `, about ${allocation.routeEtaMinutes} min away`}
       </p>
-      <p className="text-sm text-muted">{donation.addressText}</p>
 
       {open && allocation.safeUntil ? (
         <Countdown safeUntil={allocation.safeUntil} serverTime={allocation.serverTime} />
@@ -92,7 +93,7 @@ function AllocationCard({
           )}
           <OfferActions allocation={allocation} run={run} />
           <details>
-            <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-green-strong">Show route</summary>
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Show route</summary>
             <div className="mt-2">
               <RouteMap routeId={allocation.allocationId} />
             </div>
@@ -121,7 +122,7 @@ function AllocationCard({
           )}
           {status === 'accepted' && !volunteer && <SelfPickupAction allocation={allocation} run={run} />}
           <details>
-            <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-green-strong">Show route</summary>
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Show route</summary>
             <div className="mt-2">
               <RouteMap routeId={allocation.allocationId} />
             </div>

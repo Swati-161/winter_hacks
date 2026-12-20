@@ -31,8 +31,20 @@ export function unallocatedText(donation: Donation): string {
   const plates = `${donation.remainingPlates} ${donation.remainingPlates === 1 ? 'plate has' : 'plates have'} no NGO`
   return beforeDeadline(donation)
     ? `${plates} yet`
-    : `${plates} and the operational deadline has passed`
+    : `${plates} and the redistribution deadline has passed`
 }
+
+/** Open donations first, then delivered, then the ones that went nowhere. */
+const listGroup = (status: string) => {
+  if (status === 'delivered') return 1
+  return status === 'expired' || status === 'needs_review' ? 2 : 0
+}
+
+/** For a donor's list: by group, newest first within each. */
+export const sortForList = (donations: Donation[]): Donation[] =>
+  [...donations].sort(
+    (a, b) => listGroup(a.status) - listGroup(b.status) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  )
 
 /** No more changes are expected, so a countdown would mean nothing. */
 export const isClosed = (status: string) => status === 'delivered' || status === 'expired'
@@ -51,7 +63,7 @@ export function statusMessage(donation: Donation): string {
         donation.allocations.some((item) => item.status === 'accepted') ? ' Some of those offers are accepted.' : ''
       } ${
         beforeDeadline(donation)
-          ? `${donation.remainingPlates} plates have no NGO yet and stay available for matching until the operational deadline.`
+          ? `${donation.remainingPlates} plates have no NGO yet and stay available for matching until the redistribution deadline.`
           : unallocatedText(donation) + '.'
       }`
     case 'matched':
@@ -69,7 +81,7 @@ export function statusMessage(donation: Donation): string {
     case 'delivered':
       return `${donation.deliveredPlates} plates delivered. ${donation.peopleFed} people fed.`
     case 'expired':
-      return 'The operational deadline passed before this donation was delivered.'
+      return 'The redistribution deadline passed before this donation was delivered.'
     default:
       return ''
   }

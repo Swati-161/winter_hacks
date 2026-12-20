@@ -17,10 +17,12 @@ import { useApp } from '../app/AppContext'
 import { homeByRole } from '../app/roles'
 import { LocationFields } from '../components/LocationFields'
 import { Page } from '../components/Page'
+import { Arrow } from '../components/ui/arrow'
 import { Button } from '../components/ui/button'
+import { buttonClass } from '../components/ui/buttonClass'
 import { Card } from '../components/ui/card'
 import { Choice, Field, Input } from '../components/ui/field'
-import { humanize } from '../lib/format'
+import { formatDateTime, humanize } from '../lib/format'
 import { errorMessage } from '../lib/useApi'
 
 type RegisterRole = 'donor' | 'ngo' | 'volunteer'
@@ -38,12 +40,12 @@ function Message({ error, notice }: { error: string; notice: string }) {
   return (
     <>
       {error && (
-        <p role="alert" className="rounded-2xl bg-danger-soft px-3 py-2">
+        <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3">
           {error}
         </p>
       )}
       {notice && (
-        <p role="status" className="rounded-2xl bg-tag px-3 py-2">
+        <p role="status" className="rounded-2xl bg-tag px-4 py-3">
           {notice}
         </p>
       )}
@@ -85,7 +87,7 @@ function NgoQuestions({
         <p className="text-sm text-muted">Choose every way the NGO can store food.</p>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {storage.map((item) => (
-            <label key={item} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border border-line bg-white px-3">
+            <label key={item} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border border-control bg-card px-4 has-checked:border-green-strong has-checked:bg-tag">
               <input
                 type="checkbox"
                 className="size-5 accent-green-strong"
@@ -283,8 +285,9 @@ export function RegistrationPage({ mode }: { mode: 'register' | 'signin' }) {
             Your role is <strong>{humanize(status.role)}</strong>.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Link to={homeByRole[status.role]} className="inline-flex min-h-11 items-center font-semibold text-green-strong underline">
+            <Link to={homeByRole[status.role]} className={buttonClass()}>
               Go to my page
+              <Arrow />
             </Link>
           </div>
         </Card>
@@ -297,13 +300,13 @@ export function RegistrationPage({ mode }: { mode: 'register' | 'signin' }) {
     const pending = request?.status === 'pending'
     return (
       <Page eyebrow="Account" title="Registration" intro={`Signed in as ${session.email}. This account does not have a role yet.`}>
-        <div className="mx-auto grid max-w-2xl gap-4">
+        <div className="grid max-w-2xl gap-4">
           <Message error={error} notice={notice} />
           {pending && request && (
             <Card className="grid gap-2 bg-surface-alt">
-              <h2 className="font-bold text-green-strong">Request waiting for approval</h2>
+              <h2 className="text-xl font-bold">Request waiting for approval</h2>
               <p>
-                Your {request.requestedRole === 'ngo' ? 'NGO' : 'volunteer'} request was sent on {new Date(request.createdAt).toLocaleString('en-IN')}.
+                Your {request.requestedRole === 'ngo' ? 'NGO' : 'volunteer'} request was sent on {formatDateTime(request.createdAt)}.
                 FeastForward will review it.
               </p>
               <Button variant="outline" className="justify-self-start" onClick={() => void loadStatus()}>
@@ -329,7 +332,7 @@ export function RegistrationPage({ mode }: { mode: 'register' | 'signin' }) {
           {!pending && request?.status !== 'approved' && (
             <form onSubmit={submitPendingRole} className="grid gap-4">
               <Card className="grid gap-3">
-                <h2 className="text-lg font-bold text-green-strong">Choose how to register</h2>
+                <h2 className="text-xl font-bold">Choose how to register</h2>
                 <Choice
                   label="Register as"
                   name="role"
@@ -367,7 +370,7 @@ export function RegistrationPage({ mode }: { mode: 'register' | 'signin' }) {
           : 'Create an account as a donor, an NGO, or a volunteer.'
       }
     >
-      <div className="mx-auto grid max-w-2xl gap-4">
+      <div className="grid max-w-2xl gap-4">
         <Message error={error} notice={notice} />
 
         {step === 'choose' && (
@@ -380,15 +383,20 @@ export function RegistrationPage({ mode }: { mode: 'register' | 'signin' }) {
                   setRole(item.value)
                   setStep('account')
                 }}
-                className="cursor-pointer rounded-2xl border border-line bg-card p-4 text-left hover:border-green-strong"
+                className="flex cursor-pointer items-center justify-between gap-4 rounded-[28px] border border-line bg-card p-6 text-left shadow-soft transition-colors hover:border-green-strong"
               >
-                <span className="block text-lg font-bold text-green-strong">{item.title}</span>
-                <span className="block">{item.text}</span>
+                <span>
+                  <span className="block font-heading text-xl font-bold tracking-[-0.02em]">{item.title}</span>
+                  <span className="mt-1 block text-muted">{item.text}</span>
+                </span>
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line">
+                  <Arrow />
+                </span>
               </button>
             ))}
             <p>
               Already have an account?{' '}
-              <Link to="/signin" className="font-semibold text-green-strong underline">
+              <Link to="/signin" className="font-semibold underline">
                 Sign in
               </Link>
             </p>
@@ -399,7 +407,7 @@ export function RegistrationPage({ mode }: { mode: 'register' | 'signin' }) {
           <form onSubmit={createAccount} className="grid gap-4">
             <Card className="grid gap-4">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-bold text-green-strong">
+                <h2 className="text-xl font-bold">
                   Register as {role === 'ngo' ? 'an NGO' : role === 'volunteer' ? 'a volunteer' : 'a donor'}
                 </h2>
                 <Button variant="outline" onClick={() => setStep('choose')}>
@@ -443,7 +451,7 @@ export function RegistrationPage({ mode }: { mode: 'register' | 'signin' }) {
         {step === 'confirm' && (
           <form onSubmit={confirm} className="grid gap-4">
             <Card className="grid gap-4">
-              <h2 className="text-lg font-bold text-green-strong">Confirm your email</h2>
+              <h2 className="text-xl font-bold">Confirm your email</h2>
               <Field label="Confirmation code">
                 <Input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} />
               </Field>
@@ -482,7 +490,7 @@ export function RegistrationPage({ mode }: { mode: 'register' | 'signin' }) {
             </Button>
             <p>
               New to FeastForward?{' '}
-              <Link to="/register" className="font-semibold text-green-strong underline">
+              <Link to="/register" className="font-semibold underline">
                 Register
               </Link>
             </p>

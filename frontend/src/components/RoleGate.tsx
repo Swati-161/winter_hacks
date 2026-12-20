@@ -12,7 +12,7 @@ export function RoleGate({ role, alsoAllow = [], children }: { role: Role; alsoA
   if (session) {
     return (
       <Card>
-        <h1 className="text-xl font-bold text-green-strong">{roleLabels[role]} view</h1>
+        <h1 className="text-2xl font-bold">{roleLabels[role]} view</h1>
         <p className="mt-1">This page belongs to the {roleLabels[role]} role. Your account is signed in as {roleLabels[persona.role]}.</p>
       </Card>
     )

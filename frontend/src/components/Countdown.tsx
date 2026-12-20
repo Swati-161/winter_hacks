@@ -3,11 +3,11 @@ import { cn } from '../lib/cn'
 import { formatDateTime, formatDuration } from '../lib/format'
 import { useServerNow } from '../lib/useServerNow'
 
-/** Time left until the operational deadline. Turns to alert styling inside `warningMinutes`. */
+/** Time left until the redistribution deadline. Turns to alert styling inside `warningMinutes`. */
 export function Countdown({
   safeUntil,
   serverTime,
-  label = 'Operational deadline',
+  label = 'Redistribution deadline',
 }: {
   safeUntil: string
   serverTime: string

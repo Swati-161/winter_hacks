@@ -23,7 +23,7 @@ function AllocationCard({ allocation, donation }: { allocation: AllocationSummar
     allocation.status === 'rejected' ? donation.rejections.find((item) => item.ngoId === allocation.ngoId) : undefined
   return (
     <>
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <h3 className="text-lg font-bold">{allocation.ngoName}</h3>
         <StatusBadge status={allocation.status} />
       </div>
@@ -145,7 +145,8 @@ function Detail({ donation, reviewReasons }: { donation: Donation; reviewReasons
 }
 
 export function DonationDetailPage() {
-  const { config } = useApp()
+  const { config, persona } = useApp()
+  const admin = persona.role === 'admin'
   const { donationId = '' } = useParams()
   // The reasons come only in the create response, so the form passes them along.
   const reviewReasons = (useLocation().state as { reviewReasons?: string[] } | null)?.reviewReasons ?? []
@@ -153,8 +154,8 @@ export function DonationDetailPage() {
 
   return (
     <>
-      <Link to="/donor" className="mb-2 inline-flex min-h-11 items-center font-semibold underline">
-        Back to my donations
+      <Link to={admin ? '/admin' : '/donor'} className="mb-2 inline-flex min-h-11 items-center font-semibold underline">
+        {admin ? 'Back to command centre' : 'Back to my donations'}
       </Link>
       <ApiView
         key={donationId}

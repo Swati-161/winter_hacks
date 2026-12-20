@@ -43,7 +43,7 @@ export function ImageUpload({ imageKeys, onChange }: { imageKeys: string[]; onCh
   return (
     <Card className="grid gap-3">
       <div>
-        <h2 className="text-lg font-bold text-green-strong">Photos (optional)</h2>
+        <h2 className="text-xl font-bold">Photos (optional)</h2>
         <p className="text-sm text-muted">Add photos of the surplus food. JPEG, PNG or WebP, up to 5 MB each.</p>
       </div>
       <label className="block font-medium">
@@ -57,23 +57,23 @@ export function ImageUpload({ imageKeys, onChange }: { imageKeys: string[]; onCh
             void upload(event.target.files)
             event.target.value = ''
           }}
-          className="block w-full text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-2xl file:border file:border-green-strong file:bg-card file:px-4 file:font-semibold file:text-green-strong"
+          className="block w-full text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-full file:border file:border-solid file:border-line file:bg-card file:px-6 file:text-[13px] file:font-semibold file:tracking-[0.08em] file:text-ink file:uppercase hover:file:bg-surface-alt disabled:opacity-50"
         />
       </label>
       {busy && <p role="status">Uploading…</p>}
       {error && (
-        <p role="alert" className="rounded-2xl bg-danger-soft px-3 py-2">
+        <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3">
           {error}
         </p>
       )}
       {imageKeys.length > 0 && (
         <ul className="grid gap-2">
           {imageKeys.map((key) => (
-            <li key={key} className="flex items-center justify-between gap-2 rounded-2xl bg-tag px-3 py-2 text-sm">
+            <li key={key} className="flex items-center justify-between gap-2 rounded-2xl bg-surface-alt px-4 py-2 text-sm">
               <span className="min-w-0 truncate">Uploaded: {key.split('/').pop()}</span>
               <button
                 type="button"
-                className="min-h-11 cursor-pointer px-2 font-semibold text-green-strong underline"
+                className="min-h-11 cursor-pointer px-2 font-semibold text-ink underline"
                 onClick={() => onChange(imageKeys.filter((item) => item !== key))}
               >
                 Remove
