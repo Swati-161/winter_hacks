@@ -12,6 +12,16 @@ export function formatDateTime(iso: string): string {
   return Number.isNaN(date.getTime()) ? 'unknown time' : dateTime.format(date)
 }
 
+/** "2h ago", measured from `now` in ms. */
+export function formatAgo(iso: string, now: number): string {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60_000)
+  if (Number.isNaN(minutes)) return 'unknown time'
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`
+  return `${Math.floor(minutes / (24 * 60))}d ago`
+}
+
 /** Milliseconds as "2 h 05 min 09 s" */
 export function formatDuration(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000))
