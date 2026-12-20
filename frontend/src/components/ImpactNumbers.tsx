@@ -47,11 +47,14 @@ function Totals({ stats }: { stats: Stats }) {
         </div>
         {tiles(stats).map((tile) => (
           <Card key={tile.label} className="flex flex-col-reverse justify-end max-sm:px-4">
-            <dt className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+            {/* Same row height with and without the pill, so the labels line up across the cards. */}
+            <dt className="mt-2 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
               {tile.label}
-              {tile.estimate && <Badge>estimate</Badge>}
+              {tile.estimate && (
+                <span className="rounded-full bg-line px-2 py-0.5 text-xs font-medium text-ink">estimate</span>
+              )}
             </dt>
-            <dd className="font-heading text-2xl font-bold md:text-3xl">
+            <dd className="font-heading text-2xl leading-tight font-bold md:text-3xl md:leading-tight">
               <CountedNumber value={tile.value} unit={tile.unit} progress={progress} />
             </dd>
           </Card>
